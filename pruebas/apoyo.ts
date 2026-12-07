@@ -1,0 +1,71 @@
+// Apoyo de pruebas: Postgres en memoria con la migración real y un Pey simulado.
+// Así se prueba el SQL de verdad (no una imitación) sin proyecto en la nube.
+
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import type { Dependencias } from "@/server/cobros";
+import type { BaseDeDatos, ClientePey, TransaccionPey } from "@/server/tipos";
+
+// Propósito: base nueva y vacía por prueba, para que una no contamine a otra.
+export async function crearBaseDePrueba(): Promise<{ db: BaseDeDatos; pg: PGlite }> {
+  const pg = new PGlite();
+  // La migración da permisos a roles que Supabase trae de fábrica; aquí hay que crearlos.
+  await pg.exec("create role anon; create role authenticated; create role service_role;");
+  await pg.exec(readFileSync("supabase/migrations/0001_cobros.sql", "utf8"));
+
+  const db: BaseDeDatos = {
+    async rpc<T>(funcion: string, argumentos: Record<string, unknown>): Promise<T> {
+      const nombres = Object.keys(argumentos);
+      const lista = nombres.map((n, i) => `${n} => $${i + 1}`).join(", ");
+      const { rows } = await pg.query<{ r: T }>(
+        `select ${funcion}(${lista}) as r`,
+        nombres.map((n) => argumentos[n]),
+      );
+      return rows[0].r;
+    },
+  };
+  return { db, pg };
+}
+
+export interface PeySimulado extends ClientePey {
+  transacciones: Map<string, TransaccionPey[]>;
+  llamadasCrear: number;
+  llamadasListar: number;
+  fallarAlCrear: boolean;
+  fallarAlListar: boolean;
+}
+
+// Propósito: Pey de mentira que entrega QRs y deja decidir qué transacciones "existen".
+export function crearPeySimulado(): PeySimulado {
+  const pey: PeySimulado = {
+    transacciones: new Map(),
+    llamadasCrear: 0,
+    llamadasListar: 0,
+    fallarAlCrear: false,
+    fallarAlListar: false,
+    async crearQr() {
+      pey.llamadasCrear += 1;
+      if (pey.fallarAlCrear) {
+        const { ErrorPey } = await import("@/server/pey");
+        throw new ErrorPey("API key does not have CoDi enabled", 400, "INVALID_STATE", "req-1");
+      }
+      const codiQrId = `qr${pey.llamadasCrear}`;
+      return { codiQrId, qrString: `{"IDC":"${codiQrId}"}` };
+    },
+    async listarTransaccionesQr(codiQrId) {
+      pey.llamadasListar += 1;
+      if (pey.fallarAlListar) throw new Error("Pey caído");
+      return pey.transacciones.get(codiQrId) ?? [];
+    },
+  };
+  return pey;
+}
+
+// Propósito: dependencias de prueba con reloj controlable.
+export async function crearEntorno() {
+  const { db, pg } = await crearBaseDePrueba();
+  const pey = crearPeySimulado();
+  const reloj = { ahora: new Date() };
+  const deps: Dependencias = { db, pey, ahora: () => reloj.ahora, limiteCentavos: null };
+  return { deps, db, pg, pey, reloj };
+}

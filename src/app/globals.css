@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+/* Solo tema claro: bajo el sol de un tianguis el fondo blanco con texto oscuro se lee mejor. */
+body {
+  background: #ffffff;
+  color: #111827;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
