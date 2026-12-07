@@ -1,0 +1,45 @@
+# DECISIONS — AlPeso
+
+## D-001 — El producto es "cuenta rápida + cobro CoDi", no solo el cobro
+**Contexto:** otros equipos ya hacen "monto → QR → pago confirmado". Un vendedor tiene QR de su banco y no cambia de sistema solo por eso. El dolor real que vivió el fundador es armar la cuenta con varios clientes a la vez.
+**Decisión:** el centro es capturar cuentas rápido (botones, varias cuentas abiertas, pilón) y cobrar con CoDi sin comisión.
+**Alternativas:**
+- Solo cobro CoDi: sin razón de cambio frente al QR del banco.
+- POS completo con inventario: Abarpay ya cubre catálogo/inventario/corte, y no cabe en 6 días.
+- Tanda/cobranza grupal: se traslapa con Coperacha.
+**Riesgos:** que el vendedor no cambie de hábito aunque sea más rápido; la adopción no se puede probar antes del 12 dic.
+**Mejoras:** pedidos por peso con anticipo y ajuste al pesar; reportes de mermas y pilón.
+
+## D-002 — Reusar el POS propio, con transparencia
+**Contexto:** ya existe un POS web que lee una báscula de cocina por Bluetooth.
+**Decisión:** usarlo como base, con tag `pre-hackathon-baseline` y README que separe lo previo de lo nuevo.
+**Alternativas:** reescribir desde cero (tiempo que no hay); ocultar lo previo (riesgo reputacional ante el jurado).
+**Riesgos:** las reglas del hackatón podrían limitar código previo (por confirmar); deuda técnica del POS.
+**Mejoras:** modularizar la captura de cuenta para reusarla en otros giros.
+
+## D-003 — Voz después de botones y cuentas múltiples
+**Contexto:** dictar un renglón ahorra poco; dictar la cuenta completa al final sí ahorra, porque el cliente repite cantidades. Pero la voz falla con ruido y con frases como "kilo y cuarto".
+**Decisión:** M6 (dictado) es la primera cosa que se recorta; siempre se confirma en pantalla antes de cobrar.
+**Alternativas:** voz como entrada principal (frágil, no sirve a personas sordas); sin voz (se pierde un diferenciador).
+**Riesgos:** reconocimiento de voz depende de internet y del navegador; un producto mal interpretado es un cobro mal hecho.
+**Mejoras:** vocabulario del catálogo del vendedor como contexto; medir tasa de correcciones.
+
+## D-004 — Aviso de pago silencioso (vibración + pantalla)
+**Contexto:** mercados ruidosos y personas sordas; el sonido no es confiable.
+**Decisión:** patrones de vibración distintos para pagado/fallido, pantalla completa verde/roja con monto grande y Wake Lock.
+**Alternativas:** sonido (ruido); clave Morse (curva de aprendizaje, sin ventaja clara sobre patrones simples); notificaciones push (requiere instalación/permisos).
+**Riesgos:** la vibración y el Wake Lock dependen de Chrome Android y no están en iOS; hay que probar en un dispositivo real.
+**Mejoras:** accesorio con pulsera vibratoria; modo de prueba para que el vendedor sienta cada patrón.
+
+## D-005 — Seguridad del cobro
+**Decisión:** API key y secreto de webhook solo en backend; firma verificada; deduplicación por `webhook-id`; montos en centavos; consulta a Pey como plan B si el webhook falla.
+**Alternativas:** confiar en el cliente para marcar "pagado" (descartada: cualquiera podría falsear un pago).
+**Riesgos:** webhooks requieren URL pública y pueden retrasarse; el plan B de consulta añade carga.
+**Mejoras:** conciliación diaria contra el listado de transacciones de Pey.
+
+## D-006 — Repo nuevo e independiente; el POS es solo referencia (reemplaza D-002)
+**Contexto:** la auditoría M0 (6 dic) mostró que el POS previo (`Richard7856/POS`) no tiene backend propio, guarda dinero en floats y deja que el navegador decida que una venta se pagó. Richard aclaró que AlPeso es un proyecto aparte: el POS solo sirve para no partir de cero en ideas.
+**Decisión:** AlPeso nace en un repo nuevo, sin historial del POS y sin tag `pre-hackathon-baseline`. Lo que se tome del POS (por ejemplo el lector de báscula BLE) se copia de forma explícita y se nombra en el README.
+**Alternativas:** repo nuevo con el historial del POS y tag (más trazabilidad, pero arrastra módulos que no se usan); rama dentro del POS (riesgo de desplegar cambios a las tiendas).
+**Riesgos:** sin tag, la separación "previo vs. hackatón" depende de que el README lo diga con honestidad; las reglas del hackatón sobre código previo siguen por confirmar.
+**Mejoras:** anotar en cada commit que copie código del POS el archivo y commit de origen.

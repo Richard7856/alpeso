@@ -1,0 +1,16 @@
+# secretos: la API key de Pey y el secreto del webhook nunca entran al repo
+.env
+.env.*
+!.env.example
+
+node_modules/
+.next/
+out/
+build/
+coverage/
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+*.pem
+npm-debug.log*
