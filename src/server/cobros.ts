@@ -20,6 +20,9 @@ const INTERVALO_CONSULTA_SEG = 10;
 // de Banxico no están sincronizados y un pago puede confirmarse segundos después.
 const GRACIA_VENCIMIENTO_MS = 20_000;
 
+export const MENSAJE_LIMITE =
+  "La cuenta excede el límite por operación de CoDi. Cobra una parte en efectivo o divide la cuenta.";
+
 export interface Dependencias {
   db: BaseDeDatos;
   pey: ClientePey;
@@ -46,7 +49,7 @@ export async function crearCobro(
     return {
       ok: false,
       status: 400,
-      mensaje: "La cuenta excede el límite por operación de CoDi. Cobra una parte en efectivo o divide la cuenta.",
+      mensaje: MENSAJE_LIMITE,
     };
   }
 
@@ -55,9 +58,7 @@ export async function crearCobro(
       ? entrada.concepto.trim().slice(0, 40)
       : "AlPeso";
 
-  // Referencia numérica de 1 a 7 dígitos, como pide Pey. Aleatoria porque solo
-  // sirve para que el banco no rechace; la identidad del cobro es codi_qr_id.
-  const numRef = String(randomInt(1, 10_000_000));
+  const numRef = generarNumRef();
 
   const { cobro_id: cobroId } = await deps.db.rpc<{ cobro_id: string }>("crear_cobro", {
     p_monto_centavos: monto,
@@ -65,11 +66,28 @@ export async function crearCobro(
     p_num_ref: numRef,
   });
 
+  return emitirQr(deps, { cobroId, montoCentavos: monto, concepto, numRef });
+}
+
+// Propósito: referencia numérica de 1 a 7 dígitos, como pide Pey. Aleatoria
+// porque solo sirve para que el banco no rechace; la identidad del cobro es codi_qr_id.
+export function generarNumRef(): string {
+  return String(randomInt(1, 10_000_000));
+}
+
+// Propósito: pedir a Pey el QR de un cobro que ya está guardado en 'creando' y
+// activarlo. Lo comparten el cobro por monto libre (M1) y la cuenta por
+// productos (M2): así solo existe un camino hacia Pey.
+export async function emitirQr(
+  deps: Dependencias,
+  datos: { cobroId: string; montoCentavos: number; concepto: string; numRef: string },
+): Promise<ResultadoCrear> {
+  const { cobroId } = datos;
   try {
     const qr = await deps.pey.crearQr({
-      montoCentavos: monto,
-      concepto,
-      numRef,
+      montoCentavos: datos.montoCentavos,
+      concepto: datos.concepto,
+      numRef: datos.numRef,
       expiracionSeg: EXPIRACION_SEG,
       cobroId,
     });

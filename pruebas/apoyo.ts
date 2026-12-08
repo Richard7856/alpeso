@@ -1,7 +1,7 @@
 // Apoyo de pruebas: Postgres en memoria con la migración real y un Pey simulado.
 // Así se prueba el SQL de verdad (no una imitación) sin proyecto en la nube.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import type { Dependencias } from "@/server/cobros";
 import type { BaseDeDatos, ClientePey, TransaccionPey } from "@/server/tipos";
@@ -11,7 +11,11 @@ export async function crearBaseDePrueba(): Promise<{ db: BaseDeDatos; pg: PGlite
   const pg = new PGlite();
   // La migración da permisos a roles que Supabase trae de fábrica; aquí hay que crearlos.
   await pg.exec("create role anon; create role authenticated; create role service_role;");
-  await pg.exec(readFileSync("supabase/migrations/0001_cobros.sql", "utf8"));
+  // Todas las migraciones en orden, igual que se aplican en el proyecto real.
+  const carpeta = "supabase/migrations";
+  for (const archivo of readdirSync(carpeta).sort()) {
+    await pg.exec(readFileSync(`${carpeta}/${archivo}`, "utf8"));
+  }
 
   const db: BaseDeDatos = {
     async rpc<T>(funcion: string, argumentos: Record<string, unknown>): Promise<T> {

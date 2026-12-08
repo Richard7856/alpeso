@@ -43,3 +43,21 @@
 **Alternativas:** repo nuevo con el historial del POS y tag (más trazabilidad, pero arrastra módulos que no se usan); rama dentro del POS (riesgo de desplegar cambios a las tiendas).
 **Riesgos:** sin tag, la separación "previo vs. hackatón" depende de que el README lo diga con honestidad; las reglas del hackatón sobre código previo siguen por confirmar.
 **Mejoras:** anotar en cada commit que copie código del POS el archivo y commit de origen.
+
+## D-007 — Reglas del hackatón leídas (7 dic): qué cambia el plan
+**Contexto:** se leyó `hackatonmexico.com/reglas` (versión del 4 nov 2026). Resuelve el pendiente "reglas oficiales".
+**Hechos:**
+- **La postulación cierra el 10 dic a las 23:59 (CDMX)** en `pey.build`; la entrega, el 12 dic a las 23:59. Un proyecto no postulado el 10 no se puede entregar aunque esté terminado.
+- Código previo permitido si se declara (qué existía y qué se construyó). La integración con CoDi debe ser nueva. Un punto de venta que integra el API está permitido de forma explícita.
+- Entrega obligatoria: descripción (máx. 500 palabras), demo pública sin invitación, video de máx. 3 min con el cobro completo, declaración de componentes previos, instrucciones de prueba (máx. 1000 palabras), lista de integrantes. Repo opcional.
+- Criterios: uso de CoDi y del API 30 %, impacto 25 %, ejecución técnica 15 %, experiencia y diseño 15 %, originalidad 15 %.
+- Tras el cierre no se despliegan cambios sustanciales hasta los resultados (14 dic).
+**Decisión:** postular a más tardar el 9 dic; el video se graba de 90 s pero puede llegar a 3 min.
+**Riesgos:** Abarpay (punto de venta con CoDi para tienditas) ya ganó un hackatón previo de la misma serie: en originalidad hay que mostrar lo que no tiene (cobro por peso, pilón, aviso sin sonido, varias cuentas).
+
+## D-008 — Efectivo como salida secundaria; cuentas abiertas en el celular
+**Contexto:** las reglas no prohíben el efectivo; solo exigen que el cobro CoDi sea real y parte central.
+**Decisión:** "Cobrar con CoDi" es el botón principal y "Efectivo" el secundario. Sin efectivo, "ventas de hoy" y el pilón del día saldrían incompletos. Las cuentas abiertas viven en el celular (localStorage) y el servidor solo entra al cobrar: recibe producto y gramos y calcula el total con sus precios.
+**Alternativas:** solo CoDi (resumen del día incompleto); cuentas abiertas en el servidor (cada toque dependería de la señal del mercado).
+**Riesgos:** las cuentas abiertas no se ven desde otro teléfono; el efectivo lo declara el vendedor, nadie lo verifica.
+**Mejoras:** pantalla de precios con PIN (hoy el catálogo es de demo y se cambia en la base); productos por pieza.

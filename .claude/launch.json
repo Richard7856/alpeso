@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "alpeso-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "3210"], "port": 3210 }
+    { "name": "alpeso-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "3210"], "port": 3210 },
+    { "name": "alpeso-local", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:local"], "port": 3211 }
   ]
 }

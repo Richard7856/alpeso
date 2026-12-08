@@ -1,5 +1,5 @@
-import PantallaCobro from "@/components/PantallaCobro";
+import PantallaCuenta from "@/components/PantallaCuenta";
 
 export default function Inicio() {
-  return <PantallaCobro />;
+  return <PantallaCuenta />;
 }

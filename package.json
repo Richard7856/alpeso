@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:local": "SUPABASE_URL=http://127.0.0.1:54399 SUPABASE_SERVICE_ROLE_KEY=local PEY_API_KEY=local PEY_BASE_URL=http://127.0.0.1:54399/pey next dev --port 3211",
+    "servidor:local": "node pruebas/servidor-local.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
