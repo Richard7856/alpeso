@@ -2,11 +2,13 @@
 
 // QR CoDi en pantalla + espera del pago + resultado (verde / rojo).
 // Lo comparten la cuenta por productos y el cobro por monto libre: así solo
-// hay una pantalla que decide cómo se ve "pagado", y M4 (vibración) entra aquí.
+// hay un lugar que espera el pago; el resultado lo pinta (y lo vibra) AvisoDePago.
 
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
+import AvisoDePago from "@/components/AvisoDePago";
 import { formatearCentavos } from "@/lib/dinero";
+import { usePantallaEncendida } from "@/lib/usePantallaEncendida";
 
 export interface CobroVista {
   cobro_id: string;
@@ -25,12 +27,25 @@ interface Props {
   // Lo que respondió el servidor al crear el cobro. Si falta (por ejemplo, la
   // página se recargó con un cobro pendiente), se pide al servidor.
   cobroInicial?: CobroVista | null;
+  // De quién es la cuenta ("Cliente 2"); se muestra junto al monto.
+  nombre?: string;
   textoAlPagar: string;
   textoAlNoPagar: string;
   alTerminar: (resultado: "pagada" | "no_pagada") => void;
+  // Si viene, aparece "Seguir atendiendo": el QR queda pendiente y quien usa
+  // esta pantalla se encarga de seguir vigilando el cobro.
+  alSeguirAtendiendo?: () => void;
 }
 
-export default function EsperaDePago({ cobroId, cobroInicial, textoAlPagar, textoAlNoPagar, alTerminar }: Props) {
+export default function EsperaDePago({
+  cobroId,
+  cobroInicial,
+  nombre,
+  textoAlPagar,
+  textoAlNoPagar,
+  alTerminar,
+  alSeguirAtendiendo,
+}: Props) {
   const [cobro, setCobro] = useState<CobroVista | null>(
     cobroInicial && cobroInicial.cobro_id === cobroId ? cobroInicial : null,
   );
@@ -43,6 +58,9 @@ export default function EsperaDePago({ cobroId, cobroInicial, textoAlPagar, text
   const esperando = cobro?.estado === "esperando_pago";
   const qrString = cobro?.qr_string ?? null;
   const expiraEn = cobro?.expira_en ?? null;
+
+  // Con el celular bloqueado no hay sondeo ni vibración: pantalla encendida mientras se espera.
+  usePantallaEncendida(esperando || (cargando && !noExiste));
 
   // Dibuja el QR en el celular a partir del texto que dio Pey (Pey recomienda
   // esto en vez de pedirle la imagen, que hace más lenta su respuesta).
@@ -121,13 +139,14 @@ export default function EsperaDePago({ cobroId, cobroInicial, textoAlPagar, text
 
   if (noExiste) {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-red-600 p-6 text-center text-white">
-        <p className="text-3xl font-bold">COBRO NO ENCONTRADO</p>
-        <p className="text-lg">Este cobro ya no existe en el servidor. No se recibió ningún pago.</p>
-        <button onClick={() => alTerminar("no_pagada")} className="rounded-2xl bg-white px-8 py-5 text-2xl font-bold text-red-700">
-          {textoAlNoPagar}
-        </button>
-      </main>
+      <AvisoDePago
+        tipo="no_pagado"
+        titulo="COBRO NO ENCONTRADO"
+        nombre={nombre}
+        detalle="Este cobro ya no existe en el servidor. No se recibió ningún pago."
+        textoBoton={textoAlNoPagar}
+        alCerrar={() => alTerminar("no_pagada")}
+      />
     );
   }
 
@@ -141,45 +160,45 @@ export default function EsperaDePago({ cobroId, cobroInicial, textoAlPagar, text
 
   if (cobro.estado === "pagada") {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-green-600 p-6 text-center text-white">
-        <p className="text-3xl font-bold">PAGADO</p>
-        <p className="text-7xl font-black tabular-nums">{formatearCentavos(cobro.monto_centavos)}</p>
-        {cobro.pagos > 1 && (
-          <p className="rounded-xl bg-white p-4 text-lg font-bold text-red-700">
-            Este QR se pagó {cobro.pagos} veces. Hay que devolver la diferencia al cliente.
-          </p>
-        )}
-        <button onClick={() => alTerminar("pagada")} className="rounded-2xl bg-white px-8 py-5 text-2xl font-bold text-green-700">
-          {textoAlPagar}
-        </button>
-      </main>
+      <AvisoDePago
+        tipo="pagado"
+        titulo="PAGADO"
+        nombre={nombre}
+        montoCentavos={cobro.monto_centavos}
+        textoBoton={textoAlPagar}
+        alCerrar={() => alTerminar("pagada")}
+      >
+        {cobro.pagos > 1 && <AdvertenciaPagoDoble pagos={cobro.pagos} />}
+      </AvisoDePago>
     );
   }
 
   if (cobro.estado === "fallida" || cobro.estado === "cancelada") {
+    const vencio = cobro.estado === "fallida";
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-red-600 p-6 text-center text-white">
-        <p className="text-3xl font-bold">{cobro.estado === "fallida" ? "NO SE PAGÓ" : "CANCELADO"}</p>
-        <p className="text-6xl font-black tabular-nums">{formatearCentavos(cobro.monto_centavos)}</p>
-        <p className="text-lg">
-          {cobro.estado === "fallida" ? "El QR venció sin recibir el pago." : "Cancelaste este cobro."}
-        </p>
-        <button onClick={() => alTerminar("no_pagada")} className="rounded-2xl bg-white px-8 py-5 text-2xl font-bold text-red-700">
-          {textoAlNoPagar}
-        </button>
-      </main>
+      <AvisoDePago
+        tipo="no_pagado"
+        titulo={vencio ? "NO SE PAGÓ" : "CANCELADO"}
+        nombre={nombre}
+        montoCentavos={cobro.monto_centavos}
+        detalle={vencio ? "El QR venció sin recibir el pago." : "Cancelaste este cobro."}
+        textoBoton={textoAlNoPagar}
+        alCerrar={() => alTerminar("no_pagada")}
+        sinVibrar={!vencio}
+      />
     );
   }
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+      {nombre && <p className="rounded-full bg-gray-900 px-5 py-1 text-xl font-bold text-white">{nombre}</p>}
       <p className="text-xl font-semibold text-gray-600">Escanea con la app de tu banco</p>
       <p className="text-6xl font-black tabular-nums">{formatearCentavos(cobro.monto_centavos)}</p>
       {qrImagen ? (
         // eslint-disable-next-line @next/next/no-img-element -- es un data: URL generado en el celular; next/image no aporta nada aquí
-        <img src={qrImagen} alt="Código QR de CoDi para pagar" className="w-full max-w-sm" />
+        <img src={qrImagen} alt="Código QR de CoDi para pagar" className="w-full max-w-xs" />
       ) : (
-        <div className="flex aspect-square w-full max-w-sm items-center justify-center text-gray-400">
+        <div className="flex aspect-square w-full max-w-xs items-center justify-center text-gray-400">
           Dibujando QR…
         </div>
       )}
@@ -194,9 +213,28 @@ export default function EsperaDePago({ cobroId, cobroInicial, textoAlPagar, text
         </p>
       )}
       {error && <p className="text-lg font-semibold text-red-700">{error}</p>}
+      {alSeguirAtendiendo && (
+        <button
+          onClick={alSeguirAtendiendo}
+          className="w-full max-w-sm rounded-2xl bg-gray-900 px-8 py-4 text-xl font-bold text-white"
+        >
+          Seguir atendiendo
+          <span className="block text-sm font-semibold text-gray-300">Te aviso cuando paguen</span>
+        </button>
+      )}
       <button onClick={cancelar} className="rounded-2xl border-2 border-gray-300 px-8 py-4 text-xl font-bold text-gray-700">
         Cancelar cobro
       </button>
     </main>
+  );
+}
+
+// Propósito: avisar que el mismo QR se pagó más de una vez (Pey lo permite
+// hasta que vence) para que el vendedor devuelva la diferencia.
+export function AdvertenciaPagoDoble({ pagos }: { pagos: number }) {
+  return (
+    <p className="rounded-xl bg-white p-4 text-lg font-bold text-red-700">
+      Este QR se pagó {pagos} veces. Hay que devolver la diferencia al cliente.
+    </p>
   );
 }

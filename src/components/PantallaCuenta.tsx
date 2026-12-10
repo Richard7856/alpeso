@@ -5,11 +5,16 @@
 // Aquí solo se arma la cuenta; el total que se cobra lo recalcula el servidor.
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import EsperaDePago, { type CobroVista } from "@/components/EsperaDePago";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import AvisoDePago from "@/components/AvisoDePago";
+import EsperaDePago, { AdvertenciaPagoDoble, type CobroVista } from "@/components/EsperaDePago";
+import { puedeVibrar, type TipoAviso } from "@/lib/aviso";
+import { usePantallaEncendida } from "@/lib/usePantallaEncendida";
+import { useVigilanteDeCobros, type CobroConocido } from "@/lib/useVigilanteDeCobros";
 import {
   abrirCuenta,
   actualizarCuentas,
+  atenderOtraCuenta,
   cambiarCuenta,
   leerCuentas,
   leerCuentasServidor,
@@ -48,6 +53,13 @@ type Hoja =
   | { tipo: "efectivo" }
   | null;
 
+// Propósito: saber si un cobro ya tiene resultado final (pagado, vencido,
+// cancelado o desconocido para el servidor) y por lo tanto ya no hay que vigilarlo.
+function yaTermino(cobro: CobroConocido | undefined): boolean {
+  if (!cobro) return false;
+  return cobro === "no_existe" || (cobro.estado !== "esperando_pago" && cobro.estado !== "creando");
+}
+
 export default function PantallaCuenta() {
   const estado = useSyncExternalStore(suscribirCuentas, leerCuentas, leerCuentasServidor);
   const [productos, setProductos] = useState<Producto[] | null>(null);
@@ -57,12 +69,32 @@ export default function PantallaCuenta() {
   const [pesoTexto, setPesoTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [cobroInicial, setCobroInicial] = useState<CobroVista | null>(null);
+  // Lo último que el servidor dijo de cada cobro, por id. De aquí salen los
+  // avisos: nunca se guarda "pagado" por separado, se lee de esta respuesta.
+  const [cobros, setCobros] = useState<Record<string, CobroConocido>>({});
   const [cobradoEfectivo, setCobradoEfectivo] = useState<number | null>(null);
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
+  const [prueba, setPrueba] = useState<TipoAviso | null>(null);
 
   const activa = estado.cuentas.find((c) => c.id === estado.activaId) ?? estado.cuentas[0];
   const total = totalDeCuenta(activa);
+
+  // Cuentas con QR pendiente que no están en pantalla ("Seguir atendiendo").
+  // La cuenta activa no entra: su QR está a la vista y EsperaDePago ya pregunta por ella.
+  const enSegundoPlano = estado.cuentas.filter((c) => c.id !== activa.id && c.cobroId);
+  // La primera que ya tiene resultado es el aviso que interrumpe; las demás
+  // esperan su turno (si dos pagos llegan juntos, se muestran uno tras otro).
+  const cuentaResuelta = enSegundoPlano.find((c) => yaTermino(cobros[c.cobroId!]));
+  const llaveVigilados = enSegundoPlano
+    .filter((c) => !yaTermino(cobros[c.cobroId!]))
+    .map((c) => c.cobroId)
+    .join(",");
+
+  const alSaber = useCallback((cobroId: string, cobro: CobroConocido) => {
+    setCobros((actual) => ({ ...actual, [cobroId]: cobro }));
+  }, []);
+  useVigilanteDeCobros(llaveVigilados, alSaber);
+  usePantallaEncendida(llaveVigilados !== "");
 
   // Carga el catálogo. `intento` cambia al tocar "Reintentar".
   useEffect(() => {
@@ -153,7 +185,7 @@ export default function PantallaCuenta() {
         return;
       }
       const cobro = datos.cobro as CobroVista;
-      setCobroInicial(cobro);
+      setCobros((actual) => ({ ...actual, [cobro.cobro_id]: cobro }));
       cambiarCuenta(activa.id, (c) => ({ ...c, cobroId: cobro.cobro_id }));
     } catch {
       setError("Sin conexión con el servidor. La cuenta sigue guardada en este celular.");
@@ -174,20 +206,86 @@ export default function PantallaCuenta() {
     );
   }
 
+  // Aviso que interrumpe: se pagó (o venció) el QR de una cuenta que no está
+  // en pantalla. Va antes que todo lo demás porque es lo que el vendedor no puede perderse.
+  if (cuentaResuelta) {
+    const conocido = cobros[cuentaResuelta.cobroId!];
+    const cobro = conocido === "no_existe" ? null : conocido;
+    const pagada = cobro?.estado === "pagada";
+    // Pagada: la cuenta se cierra. No pagada: se conserva y se abre, para
+    // cobrarla de nuevo sin volver a capturar los productos.
+    const cerrar = () => {
+      if (pagada) return quitarCuenta(cuentaResuelta.id);
+      actualizarCuentas((actual) => ({
+        activaId: cuentaResuelta.id,
+        cuentas: actual.cuentas.map((c) => (c.id === cuentaResuelta.id ? { ...c, cobroId: null } : c)),
+      }));
+    };
+    return (
+      <AvisoDePago
+        key={cuentaResuelta.cobroId}
+        tipo={pagada ? "pagado" : "no_pagado"}
+        titulo={pagada ? "PAGADO" : cobro ? "NO SE PAGÓ" : "COBRO NO ENCONTRADO"}
+        nombre={cuentaResuelta.nombre}
+        montoCentavos={cobro?.monto_centavos}
+        detalle={
+          pagada
+            ? undefined
+            : cobro
+              ? "El QR venció sin recibir el pago."
+              : "Este cobro ya no existe en el servidor. No se recibió ningún pago."
+        }
+        textoBoton={pagada ? "Listo" : "Ver la cuenta"}
+        alCerrar={cerrar}
+      >
+        {pagada && cobro.pagos > 1 && <AdvertenciaPagoDoble pagos={cobro.pagos} />}
+      </AvisoDePago>
+    );
+  }
+
+  // "Probar aviso": el vendedor aprende los dos patrones y comprueba, antes
+  // de vender, que su teléfono sí vibra.
+  if (prueba) {
+    const pagado = prueba === "pagado";
+    return (
+      <AvisoDePago
+        key={prueba}
+        tipo={prueba}
+        titulo={pagado ? "PRUEBA: PAGADO" : "PRUEBA: NO SE PAGÓ"}
+        nombre="Cliente de prueba"
+        detalle={
+          pagado
+            ? "Así se ve y se siente cuando te pagan: tres golpes cortos."
+            : "Así se ve y se siente cuando el QR vence sin pago: un golpe largo."
+        }
+        textoBoton={pagado ? "Ahora el de no pagado" : "Cerrar prueba"}
+        alCerrar={() => setPrueba(pagado ? "no_pagado" : null)}
+      >
+        {!puedeVibrar() && (
+          <p className="rounded-xl bg-white p-4 text-lg font-bold text-red-700">
+            Este teléfono o navegador no vibra. El aviso será solo esta pantalla.
+          </p>
+        )}
+      </AvisoDePago>
+    );
+  }
+
   if (activa.cobroId) {
+    const conocido = cobros[activa.cobroId];
     return (
       <EsperaDePago
         key={activa.cobroId}
         cobroId={activa.cobroId}
-        cobroInicial={cobroInicial}
+        cobroInicial={conocido && conocido !== "no_existe" ? conocido : null}
+        nombre={activa.nombre}
         textoAlPagar="Listo"
         textoAlNoPagar="Volver a la cuenta"
+        alSeguirAtendiendo={atenderOtraCuenta}
         alTerminar={(resultado) => {
           // Pagada: la cuenta se cierra. No pagada: se conserva para cobrarla
           // de nuevo sin volver a capturar los productos.
           if (resultado === "pagada") quitarCuenta(activa.id);
           else cambiarCuenta(activa.id, (c) => ({ ...c, cobroId: null }));
-          setCobroInicial(null);
         }}
       />
     );
@@ -217,6 +315,9 @@ export default function PantallaCuenta() {
               >
                 <span className="text-sm font-semibold">{cuenta.nombre}</span>
                 <span className="text-lg font-black tabular-nums">{formatearCentavos(totalDeCuenta(cuenta))}</span>
+                {cuenta.cobroId && (
+                  <span className="rounded-full bg-amber-400 px-2 text-xs font-bold text-amber-950">Esperando pago</span>
+                )}
               </button>
             );
           })}
@@ -273,8 +374,11 @@ export default function PantallaCuenta() {
             })}
           </ul>
         )}
-        {(activa.renglones.length > 0 || estado.cuentas.length > 1) && (
-          <div className="flex justify-end py-2">
+        <div className="flex items-center justify-between py-2">
+          <button onClick={() => setPrueba("pagado")} className="rounded-lg px-3 py-2 text-sm font-bold text-gray-600 underline">
+            Probar aviso de pago
+          </button>
+          {(activa.renglones.length > 0 || estado.cuentas.length > 1) && (
             <button
               onClick={() => {
                 // Dos toques para borrar: uno solo, con prisa, tiraría una cuenta entera.
@@ -288,8 +392,8 @@ export default function PantallaCuenta() {
             >
               {confirmarBorrado ? `Sí, borrar ${activa.nombre}` : "Borrar cuenta"}
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </section>
 
       <section className="max-h-[42dvh] overflow-y-auto border-t border-gray-200 bg-gray-50 p-2" aria-label="Productos">

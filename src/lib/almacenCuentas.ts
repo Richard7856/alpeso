@@ -141,8 +141,28 @@ export function quitarCuenta(cuentaId: string): void {
       const nueva: CuentaLocal = { id: crypto.randomUUID(), nombre: "Cliente 1", renglones: [], cobroId: null };
       return { cuentas: [nueva], activaId: nueva.id };
     }
-    const activaId = resto.some((c) => c.id === actual.activaId) ? actual.activaId : resto[0].id;
+    // Si se quitó la activa, se pasa a una sin QR pendiente: saltar a otro QR
+    // justo después de cerrar un cobro confunde.
+    const activaId = resto.some((c) => c.id === actual.activaId)
+      ? actual.activaId
+      : (resto.find((c) => !c.cobroId) ?? resto[0]).id;
     return { cuentas: resto, activaId };
+  });
+}
+
+// Propósito: "Seguir atendiendo". Deja pendiente el QR de la cuenta activa y
+// pasa a una cuenta sin cobro en curso; si no hay ninguna, abre una nueva.
+export function atenderOtraCuenta(): void {
+  actualizarCuentas((actual) => {
+    const libre = actual.cuentas.find((c) => !c.cobroId);
+    if (libre) return { ...actual, activaId: libre.id };
+    const nueva: CuentaLocal = {
+      id: crypto.randomUUID(),
+      nombre: siguienteNombre(actual.cuentas),
+      renglones: [],
+      cobroId: null,
+    };
+    return { cuentas: [...actual.cuentas, nueva], activaId: nueva.id };
   });
 }
 

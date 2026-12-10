@@ -61,3 +61,10 @@
 **Alternativas:** solo CoDi (resumen del día incompleto); cuentas abiertas en el servidor (cada toque dependería de la señal del mercado).
 **Riesgos:** las cuentas abiertas no se ven desde otro teléfono; el efectivo lo declara el vendedor, nadie lo verifica.
 **Mejoras:** pantalla de precios con PIN (hoy el catálogo es de demo y se cambia en la base); productos por pieza.
+
+## D-009 — Aviso silencioso (M4) con "Seguir atendiendo"
+**Contexto:** con el QR ocupando toda la pantalla, el vendedor no podía atender a otro cliente mientras el primero pagaba, y el aviso solo confirmaba algo que ya estaba mirando.
+**Decisión:** el QR tiene un botón "Seguir atendiendo": el cobro queda pendiente en su pestaña ("Esperando pago") y la app sigue preguntando al servidor cada 2 s por cada cobro pendiente. Cuando uno se resuelve, una pantalla completa verde o roja interrumpe con el nombre de la cuenta y el monto, y el teléfono vibra (pagado = tres golpes cortos; no pagado = uno largo). Mientras hay cobros pendientes se pide el Wake Lock. Todo vive en el celular; el servidor, Pey y el webhook no cambian.
+**Alternativas:** solo vibración sobre la pantalla del QR (más simple, pero no resuelve varios clientes a la vez); notificaciones push (funcionan con la app cerrada, pero requieren permisos, service worker y otro secreto: fuera del alcance del hackatón).
+**Riesgos:** con el celular bloqueado o la app en segundo plano no hay aviso; la vibración depende del teléfono (no en iPhone; "No molestar" sin verificar); "no pagado" llega hasta que el QR vence (6 min) porque Pey no manda evento de fallo. **Sin verificar en un Android real al 10 dic.**
+**Mejoras:** lista de cobros pendientes con su cuenta regresiva; push para avisar con la pantalla apagada.
