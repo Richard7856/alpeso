@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import AvisoDePago from "@/components/AvisoDePago";
 import EsperaDePago, { AdvertenciaPagoDoble, type CobroVista } from "@/components/EsperaDePago";
 import { puedeVibrar, type TipoAviso } from "@/lib/aviso";
+import { useBascula } from "@/lib/useBascula";
 import { usePantallaEncendida } from "@/lib/usePantallaEncendida";
 import { useVigilanteDeCobros, type CobroConocido } from "@/lib/useVigilanteDeCobros";
 import {
@@ -75,6 +76,7 @@ export default function PantallaCuenta() {
   const [cobradoEfectivo, setCobradoEfectivo] = useState<number | null>(null);
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
   const [prueba, setPrueba] = useState<TipoAviso | null>(null);
+  const bascula = useBascula();
 
   const activa = estado.cuentas.find((c) => c.id === estado.activaId) ?? estado.cuentas[0];
   const total = totalDeCuenta(activa);
@@ -376,7 +378,20 @@ export default function PantallaCuenta() {
         )}
         <div className="flex items-center justify-between py-2">
           <button onClick={() => setPrueba("pagado")} className="rounded-lg px-3 py-2 text-sm font-bold text-gray-600 underline">
-            Probar aviso de pago
+            Probar aviso
+          </button>
+          <button
+            onClick={bascula.estado === "conectada" ? bascula.desconectar : bascula.conectar}
+            disabled={bascula.estado === "conectando"}
+            className={`rounded-lg px-3 py-2 text-sm font-bold ${
+              bascula.estado === "conectada" ? "bg-green-100 text-green-800" : "text-gray-600 underline"
+            }`}
+          >
+            {bascula.estado === "conectada"
+              ? "Quitar báscula"
+              : bascula.estado === "conectando"
+                ? "Conectando…"
+                : "Conectar báscula"}
           </button>
           {(activa.renglones.length > 0 || estado.cuentas.length > 1) && (
             <button
@@ -425,6 +440,7 @@ export default function PantallaCuenta() {
 
       <footer className="flex flex-col gap-2 border-t border-gray-300 p-2">
         {error && <p className="text-center font-semibold text-red-700">{error}</p>}
+        {bascula.error && <p className="text-center text-sm font-semibold text-red-700">{bascula.error}</p>}
         <div className="flex items-baseline justify-between px-1">
           <span className="text-lg font-semibold text-gray-600">Total {activa.nombre}</span>
           <span className="text-4xl font-black tabular-nums">{formatearCentavos(total)}</span>
@@ -453,7 +469,7 @@ export default function PantallaCuenta() {
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="mx-auto flex w-full max-w-md flex-col gap-3 rounded-t-3xl bg-white p-4"
+            className="mx-auto flex max-h-dvh w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-3xl bg-white p-4"
           >
             {hoja.tipo === "agregar" && (
               <>
@@ -461,6 +477,30 @@ export default function PantallaCuenta() {
                   <h2 className="text-2xl font-black">{hoja.producto.nombre}</h2>
                   <span className="text-lg text-gray-600">{formatearCentavos(hoja.producto.precio_kg_centavos)}/kg</span>
                 </div>
+                {bascula.estado === "conectada" && (
+                  // El peso entra solo, pero se agrega con un toque: sin él se
+                  // metería un renglón mientras la báscula todavía se mueve.
+                  <button
+                    onClick={() => bascula.gramos && agregarRenglon(hoja.producto, bascula.gramos)}
+                    disabled={!bascula.gramos}
+                    className="flex items-center justify-between rounded-2xl bg-blue-700 px-4 py-4 text-left text-white disabled:opacity-50"
+                  >
+                    <span className="flex flex-col">
+                      <span className="text-sm font-semibold">En la báscula</span>
+                      <span className="text-3xl font-black tabular-nums">
+                        {bascula.gramos === null ? "Esperando peso…" : formatearGramos(bascula.gramos)}
+                      </span>
+                    </span>
+                    {!!bascula.gramos && (
+                      <span className="text-right text-lg font-bold">
+                        Usar este peso
+                        <span className="block tabular-nums">
+                          {formatearCentavos(importeCentavos(bascula.gramos, hoja.producto.precio_kg_centavos))}
+                        </span>
+                      </span>
+                    )}
+                  </button>
+                )}
                 <div className="grid grid-cols-3 gap-2">
                   {CANTIDADES_RAPIDAS.map((cantidad) => (
                     <button

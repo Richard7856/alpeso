@@ -47,12 +47,12 @@
 ## D-007 — Reglas del hackatón leídas (7 dic): qué cambia el plan
 **Contexto:** se leyó `hackatonmexico.com/reglas` (versión del 4 nov 2026). Resuelve el pendiente "reglas oficiales".
 **Hechos:**
-- **La postulación cierra el 10 dic a las 23:59 (CDMX)** en `pey.build`; la entrega, el 12 dic a las 23:59. Un proyecto no postulado el 10 no se puede entregar aunque esté terminado.
+- **La postulación y la entrega cierran el 15 dic a las 23:59 (CDMX)** en `pey.build`; resultados el 19 dic. Un proyecto no postulado al cierre no se puede entregar aunque esté terminado. (Releído el 13 dic: el 7 dic se anotaron 10 y 12 dic; hoy la página dice 15.)
 - Código previo permitido si se declara (qué existía y qué se construyó). La integración con CoDi debe ser nueva. Un punto de venta que integra el API está permitido de forma explícita.
 - Entrega obligatoria: descripción (máx. 500 palabras), demo pública sin invitación, video de máx. 3 min con el cobro completo, declaración de componentes previos, instrucciones de prueba (máx. 1000 palabras), lista de integrantes. Repo opcional.
 - Criterios: uso de CoDi y del API 30 %, impacto 25 %, ejecución técnica 15 %, experiencia y diseño 15 %, originalidad 15 %.
-- Tras el cierre no se despliegan cambios sustanciales hasta los resultados (14 dic).
-**Decisión:** postular a más tardar el 9 dic; el video se graba de 90 s pero puede llegar a 3 min.
+- Tras el cierre no se despliegan cambios sustanciales hasta los resultados (19 dic).
+**Decisión:** postular cuanto antes (hecho el 13 dic, según Richard); el video se graba de 90 s pero puede llegar a 3 min.
 **Riesgos:** Abarpay (punto de venta con CoDi para tienditas) ya ganó un hackatón previo de la misma serie: en originalidad hay que mostrar lo que no tiene (cobro por peso, pilón, aviso sin sonido, varias cuentas).
 
 ## D-008 — Efectivo como salida secundaria; cuentas abiertas en el celular
@@ -68,3 +68,10 @@
 **Alternativas:** solo vibración sobre la pantalla del QR (más simple, pero no resuelve varios clientes a la vez); notificaciones push (funcionan con la app cerrada, pero requieren permisos, service worker y otro secreto: fuera del alcance del hackatón).
 **Riesgos:** con el celular bloqueado o la app en segundo plano no hay aviso; la vibración depende del teléfono (no en iPhone; "No molestar" sin verificar); "no pagado" llega hasta que el QR vence (6 min) porque Pey no manda evento de fallo. **Sin verificar en un Android real al 10 dic.**
 **Mejoras:** lista de cobros pendientes con su cuenta regresiva; push para avisar con la pantalla apagada.
+
+## D-010 — Báscula Bluetooth (M5): peso en vivo, se agrega con un toque
+**Contexto:** el POS previo ya leía básculas por Web Bluetooth. Richard pidió reutilizar esos modelos.
+**Decisión:** se adaptan los protocolos del POS (`Richard7856/POS`, `src/hooks/useBluetoothScale.ts`, commit 867aaf2) a gramos enteros, con pruebas. Modelos: Femmto BWS12 y Arboleaf QN-KS (confirmados en el POS) y Assistrus B03H (formato sin confirmar). El peso aparece en vivo al tocar un producto y el renglón se agrega con un toque; el teclado queda como respaldo.
+**Alternativas:** agregar el renglón solo al estabilizarse el peso (cero toques, pero mete renglones mientras la báscula se mueve); copiar también la Etekcity "da" (su fórmula en el POS era una aproximación: un peso mal leído es un cobro mal hecho).
+**Riesgos:** solo Chrome/Edge en Android o computadora; en iPhone no existe Web Bluetooth ni vibración. **Probado solo con una báscula simulada al 13 dic**, no con una real.
+**Mejoras:** detectar peso estable; recordar la última báscula para reconectar sin elegirla.
