@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import AvisoDePago from "@/components/AvisoDePago";
+import HojaDictado from "@/components/HojaDictado";
 import EsperaDePago, { AdvertenciaPagoDoble, type CobroVista } from "@/components/EsperaDePago";
 import { puedeVibrar, type TipoAviso } from "@/lib/aviso";
 import { useBascula } from "@/lib/useBascula";
@@ -52,6 +53,7 @@ type Hoja =
   | { tipo: "agregar"; producto: Producto }
   | { tipo: "editar"; renglonId: string }
   | { tipo: "efectivo" }
+  | { tipo: "dictado" }
   | null;
 
 // Propósito: saber si un cobro ya tiene resultado final (pagado, vencido,
@@ -135,6 +137,21 @@ export default function PantallaCuenta() {
       gramosEntregados: gramos,
     };
     cambiarCuenta(activa.id, (c) => ({ ...c, renglones: [...c.renglones, renglon] }));
+    setError(null);
+    cerrarHoja();
+  }
+
+  // Propósito: meter de una vez los renglones que el vendedor aprobó del dictado.
+  function agregarDictados(dictados: { producto: Producto; gramos: number }[]) {
+    const nuevos: RenglonLocal[] = dictados.map(({ producto, gramos }) => ({
+      id: crypto.randomUUID(),
+      productoId: producto.id,
+      nombre: producto.nombre,
+      precioKgCentavos: producto.precio_kg_centavos,
+      gramosCobrados: gramos,
+      gramosEntregados: gramos,
+    }));
+    cambiarCuenta(activa.id, (c) => ({ ...c, renglones: [...c.renglones, ...nuevos] }));
     setError(null);
     cerrarHoja();
   }
@@ -376,7 +393,14 @@ export default function PantallaCuenta() {
             })}
           </ul>
         )}
-        <div className="flex items-center justify-between py-2">
+        <div className="flex flex-wrap items-center justify-between gap-1 py-2">
+          <button
+            onClick={() => setHoja({ tipo: "dictado" })}
+            disabled={!productos}
+            className="rounded-lg bg-gray-900 px-3 py-2 text-sm font-bold text-white disabled:opacity-40"
+          >
+            Dictar cuenta
+          </button>
           <button onClick={() => setPrueba("pagado")} className="rounded-lg px-3 py-2 text-sm font-bold text-gray-600 underline">
             Probar aviso
           </button>
@@ -608,6 +632,10 @@ export default function PantallaCuenta() {
                   </button>
                 </div>
               </>
+            )}
+
+            {hoja.tipo === "dictado" && (
+              <HojaDictado productos={productos ?? []} alAgregar={agregarDictados} alCerrar={cerrarHoja} />
             )}
 
             {hoja.tipo === "efectivo" && (

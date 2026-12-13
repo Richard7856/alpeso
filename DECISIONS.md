@@ -75,3 +75,10 @@
 **Alternativas:** agregar el renglón solo al estabilizarse el peso (cero toques, pero mete renglones mientras la báscula se mueve); copiar también la Etekcity "da" (su fórmula en el POS era una aproximación: un peso mal leído es un cobro mal hecho).
 **Riesgos:** solo Chrome/Edge en Android o computadora; en iPhone no existe Web Bluetooth ni vibración. **Probado solo con una báscula simulada al 13 dic**, no con una real.
 **Mejoras:** detectar peso estable; recordar la última báscula para reconectar sin elegirla.
+
+## D-011 — Dictado de la cuenta (M6): intérprete propio y revisión obligatoria
+**Contexto:** capturar una cuenta larga a toques es lento; el vendedor ya la dice en voz alta.
+**Decisión:** el reconocedor de voz del navegador (Chrome, `es-MX`) convierte la voz en texto y un intérprete propio (`src/lib/dictado.ts`, sin IA ni llaves nuevas) lo convierte en renglones contra el catálogo. El texto queda a la vista y editable; nada entra a la cuenta sin que el vendedor toque "Agregar". Lo que no se entiende (producto fuera del catálogo, piezas sin peso) se marca y no se agrega. Se escucha por tandas, no de corrido.
+**Alternativas:** mandar el texto a un modelo de lenguaje (entiende más formas de hablar, pero agrega una llave, costo y respuestas que cambian); modo continuo del reconocedor (menos toques, pero en Chrome Android repite palabras y duplicaría renglones).
+**Riesgos:** Chrome manda el audio a Google para transcribirlo y necesita internet y permiso de micrófono; en ruido de mercado el reconocedor falla más. **Probado con texto simulado al 13 dic; sin probar con voz real ni en ruido.** El criterio de "terminado" de M6 (menos pasos que a mano, en ruido real) no está medido.
+**Mejoras:** editar el peso de cada renglón dentro de la revisión; sinónimos por región ("tomate" rojo, "jitomate bola").
