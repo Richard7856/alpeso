@@ -38,7 +38,7 @@ Lo que exigen las reglas: que se vea el flujo completo de un cobro CoDi **real**
 - En AlPeso, la pantalla **se pone verde y vibra**.
 > "No sonó nada: vibra y se pone verde. Sirve en el ruido del mercado y para vendedores sordos. El pago lo confirma el servidor con el webhook firmado de Pey."
 
-**Si con la CLABE de prueba el pago no se completa:** haz esta misma escena en alpeso.vercel.app/cobro ($0.01, tienda demo). Es igual de válido y garantiza el pago real en cámara.
+**Si con la CLABE de prueba el pago no se completa:** abre alpeso.vercel.app/cobro (tienda demo, $0.01), toca **Cobrar con CoDi** y paga el QR con tu banco. Es igual de válido y garantiza el pago real en cámara.
 
 **1:55–2:25 · El cliente le habla a la página** (celular)
 - En AlPeso, entra a **Pedidos** y toca el link de tu tienda en línea (ahí también está **Copiar link para clientes**).
