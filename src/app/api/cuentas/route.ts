@@ -24,6 +24,7 @@ export async function POST(request: Request) {
         renglones: cuerpo.renglones,
         etiqueta: cuerpo.etiqueta,
         formaPago: cuerpo.forma_pago,
+        celular: cuerpo.celular,
       },
       permiso.tiendaId,
     );

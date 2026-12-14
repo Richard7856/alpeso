@@ -2,7 +2,7 @@ import { obtenerDependencias } from "@/server/entorno";
 import { crearPedido, huellaVisitante, usarCupo } from "@/server/pedidos";
 import { esUuid } from "@/server/respuesta";
 
-// Propósito: POST /api/publico/:id/pedidos — el cliente manda su pedido { cliente, renglones, forma }.
+// Propósito: POST /api/publico/:id/pedidos — el cliente manda su pedido { cliente, renglones, forma, celular? }.
 // Público y sin llave: el total lo calcula la base y el pago lo confirma Pey.
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -20,6 +20,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       cliente: cuerpo.cliente,
       renglones: cuerpo.renglones,
       forma: cuerpo.forma,
+      celular: cuerpo.celular,
     });
     if (!r.ok) return Response.json({ error: r.mensaje }, { status: r.status });
     return Response.json({ id: r.id, numero: r.numero, cobro_id: r.cobroId }, { status: 201 });

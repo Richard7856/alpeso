@@ -13,6 +13,11 @@ export interface QrCreado {
   qrString: string;
 }
 
+export interface PushCreado {
+  // ULID de la transacción en Pey; el webhook codi.pn.payment_received trae el mismo.
+  transactionId: string;
+}
+
 export interface TransaccionPey {
   id: string;
   status: "PENDING" | "PAID";
@@ -41,6 +46,17 @@ export interface ClientePey {
     bankAccountId?: string | null;
   }): Promise<QrCreado>;
   listarTransaccionesQr(codiQrId: string): Promise<TransaccionPey[]>;
+  crearPush(datos: {
+    montoCentavos: number;
+    celular: string;
+    concepto: string;
+    numRef: string;
+    expiracionSeg: number;
+    cobroId: string;
+    bankAccountId?: string | null;
+  }): Promise<PushCreado>;
+  // null si Pey no conoce la transacción (404).
+  leerTransaccion(id: string): Promise<TransaccionPey | null>;
   registrarCuentaBancaria(datos: {
     alias: string;
     titular: string;
@@ -71,6 +87,8 @@ export interface Cobro {
   creado_en: string;
   requiere_revision: boolean;
   pagos: number;
+  tipo: "qr" | "push";
+  celular_final: string | null;
 }
 
 export type ResultadoPago =

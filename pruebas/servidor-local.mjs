@@ -1,7 +1,8 @@
 // Servidor de mentira para ver la app en la computadora sin llaves reales.
 // Imita las dos cosas con las que habla el backend:
 //   - Supabase: POST /rest/v1/rpc/<funcion>  (Postgres en memoria con las migraciones reales)
-//   - Pey:      POST /pey/codi/qr, GET /pey/transaction/codi/qr/<id>,
+//   - Pey:      POST /pey/codi/qr, POST /pey/codi/pn, GET /pey/transaction/<id>,
+//               GET /pey/transaction/codi/qr/<id>,
 //               POST /pey/bank-account y GET /pey/bank-account/<id>
 // Extra: GET /pagar/<id> marca un QR como pagado, para ver la pantalla verde.
 //        GET /activar/<id> simula que Banxico activó una CLABE.
@@ -56,6 +57,25 @@ createServer(async (peticion, respuesta) => {
       const id = `local${consecutivo}`;
       transacciones.set(id, { monto: datos.amount, pagos: [] });
       return responder(200, { id, qrString: JSON.stringify({ TYP: 20, IDC: id, nota: "QR de prueba local" }) });
+    }
+
+    // CoDi push: el "celular" no recibe nada; /pagar/<transactionId> simula que el cliente aceptó.
+    if (ruta === "/pey/codi/pn") {
+      const datos = await leerJson(peticion);
+      if (!/^[0-9]{10}$/.test(String(datos.phoneNumber))) {
+        return responder(400, { error: { message: "phoneNumber must be a 10-digit string", type: "INVALID_PARAMETER" } });
+      }
+      consecutivo += 1;
+      const id = `localpn${consecutivo}`;
+      transacciones.set(id, { monto: datos.amount, pagos: [] });
+      return responder(200, { transactionId: id, codiId: "00000000000000000000" });
+    }
+
+    const transaccion = /^\/pey\/transaction\/(localpn\w+)$/.exec(ruta);
+    if (transaccion) {
+      const t = transacciones.get(transaccion[1]);
+      if (!t) return responder(404, { error: { message: "not found" } });
+      return responder(200, t.pagos[0] ? { ...t.pagos[0], id: transaccion[1] } : { id: transaccion[1], status: "PENDING", amount: t.monto });
     }
 
     const consulta = /^\/pey\/transaction\/codi\/qr\/(\w+)$/.exec(ruta);

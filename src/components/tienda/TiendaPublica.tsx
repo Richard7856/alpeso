@@ -40,6 +40,8 @@ export default function TiendaPublica({ tiendaId }: { tiendaId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [carrito, setCarrito] = useState<Linea[]>([]);
   const [cliente, setCliente] = useState("");
+  // Para CoDi push: el cobro le llega como notificación de su banco, sin escanear.
+  const [celular, setCelular] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [avisoPedido, setAvisoPedido] = useState<string | null>(null);
 
@@ -94,15 +96,17 @@ export default function TiendaPublica({ tiendaId }: { tiendaId: string }) {
   }
 
   // Propósito: mandar el pedido y pasar a la pantalla de seguimiento (y pago).
-  async function pedir(forma: "codi" | "al_recoger") {
+  // conCelular: pagar con CoDi push al número escrito, en vez de QR.
+  async function pedir(forma: "codi" | "al_recoger", conCelular = false) {
     setAvisoPedido(null);
     if (!cliente.trim()) return setAvisoPedido("Escribe tu nombre para que te llamen en el puesto.");
+    if (conCelular && celular.length !== 10) return setAvisoPedido("Escribe tu celular a 10 dígitos.");
     setEnviando(true);
     try {
       const r = await fetch(`/api/publico/${tiendaId}/pedidos`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cliente, forma, renglones: carrito }),
+        body: JSON.stringify({ cliente, forma, renglones: carrito, ...(conCelular ? { celular } : {}) }),
       });
       const datos = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(datos.error ?? "No se pudo enviar el pedido.");
@@ -189,13 +193,34 @@ export default function TiendaPublica({ tiendaId }: { tiendaId: string }) {
           </label>
           {avisoPedido && <p className="font-semibold text-red-700">{avisoPedido}</p>}
           {catalogo.tienda.acepta_codi && (
-            <button
-              onClick={() => void pedir("codi")}
-              disabled={enviando}
-              className={`rounded-2xl ${tema.fuerte} py-4 text-xl font-black text-white disabled:opacity-50`}
-            >
-              Pedir y pagar con CoDi · {formatearCentavos(total)}
-            </button>
+            <>
+              <label className="flex flex-col gap-1">
+                <span className="font-bold">Tu celular (para pagar con CoDi)</span>
+                <input
+                  value={celular}
+                  onChange={(e) => setCelular(e.target.value.replace(/[^0-9]/g, "").slice(0, 10))}
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  placeholder="10 dígitos"
+                  className="rounded-xl border-2 border-gray-200 px-3 py-3 text-lg tabular-nums"
+                />
+              </label>
+              <button
+                onClick={() => void pedir("codi", true)}
+                disabled={enviando}
+                className={`rounded-2xl ${tema.fuerte} py-4 text-xl font-black text-white disabled:opacity-50`}
+              >
+                📲 Pagar con CoDi en mi celular · {formatearCentavos(total)}
+                <span className="block text-sm font-semibold opacity-90">Te llega la notificación de tu banco</span>
+              </button>
+              <button
+                onClick={() => void pedir("codi")}
+                disabled={enviando}
+                className="rounded-2xl border-2 border-gray-300 py-3 font-black disabled:opacity-50"
+              >
+                Pagar con QR CoDi
+              </button>
+            </>
           )}
           <button
             onClick={() => void pedir("al_recoger")}

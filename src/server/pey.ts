@@ -2,7 +2,7 @@
 // (versión 2026-10-20). Si Pey cambia la API, este es el único archivo que se toca.
 
 import { centavosAPesos } from "@/lib/dinero";
-import type { ClientePey, CuentaBancariaPey, EstadoCodi, QrCreado, TransaccionPey } from "./tipos";
+import type { ClientePey, CuentaBancariaPey, EstadoCodi, PushCreado, QrCreado, TransaccionPey } from "./tipos";
 
 const ESTADOS_CODI: readonly EstadoCodi[] = ["PENDING", "PROCESSING", "ACTIVE", "ERROR"];
 
@@ -117,6 +117,37 @@ export function crearClientePey(config: {
         { method: "GET" },
       );
       return Array.isArray(respuesta.items) ? (respuesta.items as TransaccionPey[]) : [];
+    },
+
+    // Propósito: mandar un cobro CoDi push: le llega al cliente como
+    // notificación de su banco, sin escanear nada (POST /codi/pn).
+    async crearPush(datos): Promise<PushCreado> {
+      const respuesta = await llamar<{ transactionId?: unknown }>("/codi/pn", {
+        method: "POST",
+        body: JSON.stringify({
+          amount: centavosAPesos(datos.montoCentavos),
+          phoneNumber: datos.celular,
+          concept: datos.concepto.slice(0, 40),
+          expiration: datos.expiracionSeg,
+          numRef: datos.numRef,
+          metadata: { cobroId: datos.cobroId },
+          ...(datos.bankAccountId ? { bankAccountId: datos.bankAccountId } : {}),
+        }),
+      });
+      if (typeof respuesta.transactionId !== "string") {
+        throw new ErrorPey("Pey respondió el push sin transactionId", 502, null, null);
+      }
+      return { transactionId: respuesta.transactionId };
+    },
+
+    // Propósito: plan B del push: preguntar a Pey si la transacción ya se pagó.
+    async leerTransaccion(id): Promise<TransaccionPey | null> {
+      try {
+        return await llamar<TransaccionPey>(`/transaction/${encodeURIComponent(id)}`, { method: "GET" });
+      } catch (error) {
+        if (error instanceof ErrorPey && error.status === 404) return null;
+        throw error;
+      }
     },
 
     // Propósito: registrar la CLABE de una tienda para que reciba CoDi.

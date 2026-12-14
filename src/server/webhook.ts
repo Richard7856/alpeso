@@ -1,5 +1,5 @@
 // Recepción de webhooks de Pey. Formato del evento y de la firma tomados de
-// https://docs.pey.mx/docs/webhooks/introduction/ y /docs/webhooks/codi/qr/.
+// https://docs.pey.mx/docs/webhooks/introduction/, /docs/webhooks/codi/qr/ y /docs/webhooks/codi/pn/.
 
 import { Webhook } from "standardwebhooks";
 import { registrarPago } from "./cobros";
@@ -74,12 +74,15 @@ export async function procesarWebhook(entrada: {
     }
   }
 
-  // Otros eventos (push, payment link) se aceptan sin hacer nada para que Pey no los reintente.
-  if (evento.type !== "codi.qr.payment_received") {
+  // Otros eventos (payment link) se aceptan sin hacer nada para que Pey no los reintente.
+  if (evento.type !== "codi.qr.payment_received" && evento.type !== "codi.pn.payment_received") {
     return { status: 200, cuerpo: { ok: true, resultado: "ignorado", motivo: "tipo no manejado" } };
   }
 
-  const { codiQrId, transactionId, amount, datePaid } = evento;
+  const { transactionId, amount, datePaid } = evento;
+  // El push no trae codiQrId: su cobro se guardó con el transactionId como
+  // identificador (migración 0006), así que se busca por ese mismo valor.
+  const codiQrId = evento.type === "codi.pn.payment_received" ? transactionId : evento.codiQrId;
   if (
     typeof codiQrId !== "string" ||
     typeof transactionId !== "string" ||

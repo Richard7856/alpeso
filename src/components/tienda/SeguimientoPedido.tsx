@@ -33,6 +33,8 @@ export default function SeguimientoPedido({ pedidoId }: { pedidoId: string }) {
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
+  // Si el pago va por CoDi push: final del celular al que se mandó (no hay QR).
+  const [pushA, setPushA] = useState<string | null>(null);
 
   // Pregunta por el pedido y, si espera pago CoDi, por su cobro (eso también
   // hace que el servidor consulte a Pey si el webhook no ha llegado).
@@ -51,6 +53,7 @@ export default function SeguimientoPedido({ pedidoId }: { pedidoId: string }) {
           if (!vigente) return;
           if (c.estado === "pagada") actual = { ...actual, pago: "pagado" };
           if (c.qr_string) setQr((previo) => previo ?? c.qr_string);
+          if (c.tipo === "push") setPushA(c.celular_final ?? "");
         }
         setPedido(actual);
         setError(null);
@@ -100,7 +103,21 @@ export default function SeguimientoPedido({ pedidoId }: { pedidoId: string }) {
         </p>
       </section>
 
-      {pedido.pago === "esperando_pago" && (
+      {pedido.pago === "esperando_pago" && pushA !== null && (
+        <section className="flex flex-col items-center gap-3 rounded-3xl border-2 border-gray-200 p-6 text-center">
+          <span className="text-6xl">📲</span>
+          <p className="text-xl font-black">Revisa la notificación de tu banco</p>
+          <p className="text-gray-600">
+            Te mandamos el cobro de {formatearCentavos(pedido.total_centavos)} por CoDi a tu celular ••••{pushA}. Ábrela y
+            toca Pagar.
+          </p>
+          <p className="text-sm text-gray-500">
+            ¿No te llegó? Tu banco debe tener tu celular registrado en CoDi. Esta pantalla cambia sola cuando llega tu pago.
+          </p>
+        </section>
+      )}
+
+      {pedido.pago === "esperando_pago" && pushA === null && (
         <section className="flex flex-col items-center gap-3 rounded-3xl border-2 border-gray-200 p-4 text-center">
           <p className="text-xl font-black">Paga {formatearCentavos(pedido.total_centavos)} con CoDi</p>
           {qrImagen ? (

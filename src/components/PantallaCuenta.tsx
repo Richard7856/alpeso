@@ -63,6 +63,7 @@ type Hoja =
   | { tipo: "agregar"; producto: Producto }
   | { tipo: "editar"; renglonId: string }
   | { tipo: "efectivo" }
+  | { tipo: "push" }
   | { tipo: "dictado" }
   | null;
 
@@ -79,6 +80,8 @@ export default function PantallaCuenta() {
   const [errorProductos, setErrorProductos] = useState<string | null>(null);
   const [intento, setIntento] = useState(0);
   const [hoja, setHoja] = useState<Hoja>(null);
+  // Celular del cliente para CoDi push; vive aquí para no perderlo si falla el envío.
+  const [celular, setCelular] = useState("");
   const [pesoTexto, setPesoTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -209,7 +212,8 @@ export default function PantallaCuenta() {
 
   // Propósito: mandar la cuenta al servidor para cobrarla. Se mandan producto
   // y gramos, nunca importes: el total lo decide el servidor.
-  async function cobrar(formaPago: "codi" | "efectivo") {
+  // celularPush: si viene, el cobro CoDi llega como notificación al celular del cliente (sin QR).
+  async function cobrar(formaPago: "codi" | "efectivo", celularPush?: string) {
     if (activa.renglones.length === 0 || enviando) return;
     setEnviando(true);
     setError(null);
@@ -220,6 +224,7 @@ export default function PantallaCuenta() {
         body: JSON.stringify({
           tienda_id: tienda.id,
           forma_pago: formaPago,
+          ...(celularPush ? { celular: celularPush } : {}),
           etiqueta: activa.nombre,
           renglones: activa.renglones.map((r) => ({
             producto_id: r.productoId,
@@ -240,6 +245,7 @@ export default function PantallaCuenta() {
         return;
       }
       const cobro = datos.cobro as CobroVista;
+      setCelular("");
       setCobros((actual) => ({ ...actual, [cobro.cobro_id]: cobro }));
       cambiarCuenta(activa.id, (c) => ({ ...c, cobroId: cobro.cobro_id }));
     } catch {
@@ -570,6 +576,16 @@ export default function PantallaCuenta() {
           >
             {enviando ? "Generando QR…" : codiListo ? "Cobrar con CoDi" : "CoDi en trámite"}
           </button>
+          {codiListo && (
+            <button
+              onClick={() => setHoja({ tipo: "push" })}
+              disabled={activa.renglones.length === 0 || enviando}
+              aria-label="Cobrar con CoDi al celular del cliente"
+              className="rounded-2xl border-2 border-green-600 px-3 py-2 text-sm font-black leading-tight text-green-700 disabled:opacity-40"
+            >
+              📲<span className="block">A su cel</span>
+            </button>
+          )}
         </div>
         {!codiListo && (
           <Link href="/mi-tienda" className="text-center text-sm text-gray-600">
@@ -763,6 +779,38 @@ export default function PantallaCuenta() {
               <HojaDictado productos={productos ?? []} alAgregar={agregarDictados} alCerrar={cerrarHoja} />
             )}
 
+            {hoja.tipo === "push" && (
+              <>
+                <h2 className="text-2xl font-black">Cobrar al celular del cliente</h2>
+                <p className="text-center text-6xl font-black tabular-nums">{formatearCentavos(total)}</p>
+                <p className="text-center text-gray-600">
+                  Le llega una notificación de su banco (CoDi) y paga con un toque, sin escanear nada.
+                </p>
+                <input
+                  value={celular}
+                  onChange={(e) => setCelular(e.target.value.replace(/[^0-9]/g, "").slice(0, 10))}
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  placeholder="10 dígitos"
+                  aria-label="Celular del cliente"
+                  className="rounded-2xl border-2 border-gray-300 px-4 py-4 text-center text-3xl font-black tracking-widest tabular-nums"
+                />
+                {error && <p className="text-center font-semibold text-red-700">{error}</p>}
+                <div className="flex gap-2">
+                  <button onClick={cerrarHoja} className="rounded-2xl border-2 border-gray-400 px-4 py-4 text-lg font-bold text-gray-800">
+                    Volver
+                  </button>
+                  <button
+                    onClick={() => cobrar("codi", celular)}
+                    disabled={enviando || celular.length !== 10}
+                    className="flex-1 rounded-2xl bg-green-600 py-4 text-xl font-bold text-white disabled:opacity-40"
+                  >
+                    {enviando ? "Enviando…" : "Mandar cobro"}
+                  </button>
+                </div>
+                <p className="text-center text-xs text-gray-500">Su banco debe tener su celular registrado en CoDi.</p>
+              </>
+            )}
             {hoja.tipo === "efectivo" && (
               <>
                 <h2 className="text-2xl font-black">Cobrar en efectivo</h2>

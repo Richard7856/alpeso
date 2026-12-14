@@ -3,7 +3,7 @@
 // o al recoger. Los precios y el total los pone la base, nunca el navegador.
 
 import { createHash } from "node:crypto";
-import type { Dependencias } from "./cobros";
+import { limpiarCelular, type Dependencias } from "./cobros";
 import { cobrarCuenta, type Unidad } from "./cuentas";
 import { esUuid } from "./respuesta";
 import type { Color, Resultado } from "./tiendas";
@@ -105,7 +105,8 @@ function limpiarCliente(entrada: unknown): string | null {
 export async function crearPedido(
   deps: Dependencias,
   tiendaId: string,
-  entrada: { cliente: unknown; renglones: unknown; forma: unknown },
+  // celular: opcional; con él, el pago CoDi llega como push a ese número en vez de QR.
+  entrada: { cliente: unknown; renglones: unknown; forma: unknown; celular?: unknown },
 ): Promise<Resultado<{ id: string; numero: number; cobroId: string | null }>> {
   const cliente = limpiarCliente(entrada.cliente);
   if (!cliente) return { ok: false, status: 400, mensaje: "Escribe tu nombre para que te llamen en el puesto." };
@@ -124,6 +125,13 @@ export async function crearPedido(
     if (!catalogo.tienda.acepta_codi) {
       return { ok: false, status: 400, mensaje: "Esta tienda todavía no cobra con CoDi. Elige pagar al recoger." };
     }
+    const quierePush = entrada.celular !== undefined && entrada.celular !== null && entrada.celular !== "";
+    const celular = quierePush ? limpiarCelular(entrada.celular) : null;
+    if (quierePush && !celular) return { ok: false, status: 400, mensaje: "Tu celular debe tener 10 dígitos." };
+    // El link es público: sin este tope, alguien podría mandar cobros a celulares ajenos sin parar.
+    if (celular && !(await usarCupo(deps.db, `push:${createHash("sha256").update(celular).digest("hex").slice(0, 24)}`, 3, 3600))) {
+      return { ok: false, status: 429, mensaje: "Ya se mandaron varios cobros a ese celular. Espera un rato o paga con QR." };
+    }
     // Sin pilón en línea: el pilón lo decide el vendedor al entregar.
     const cobro = await cobrarCuenta(
       deps,
@@ -135,6 +143,7 @@ export async function crearPedido(
         })),
         etiqueta: `Pedido ${cliente}`,
         formaPago: "codi",
+        celular,
       },
       tiendaId,
     );

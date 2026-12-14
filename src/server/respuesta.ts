@@ -24,5 +24,7 @@ export function cobroPublico(cobro: Cobro) {
     expira_en: cobro.expira_en,
     requiere_revision: cobro.requiere_revision,
     pagos: cobro.pagos,
+    tipo: cobro.tipo ?? "qr",
+    celular_final: cobro.celular_final ?? null,
   };
 }

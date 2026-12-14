@@ -130,6 +130,70 @@ export async function emitirQr(
   return { ok: true, cobro };
 }
 
+// Propósito: validar el celular del cliente para CoDi push: 10 dígitos, como pide Pey.
+// Acepta espacios o guiones al escribirlo; devuelve null si no sirve.
+export function limpiarCelular(entrada: unknown): string | null {
+  if (typeof entrada !== "string") return null;
+  const digitos = entrada.replace(/[\s-]/g, "");
+  return /^[0-9]{10}$/.test(digitos) ? digitos : null;
+}
+
+// Propósito: mandar a Pey el cobro push de un cobro ya guardado en 'creando'.
+// Mismo patrón que emitirQr: si Pey falla, el cobro se descarta y no queda colgado.
+export async function emitirPush(
+  deps: Dependencias,
+  datos: {
+    cobroId: string;
+    montoCentavos: number;
+    concepto: string;
+    numRef: string;
+    celular: string;
+    bankAccountId?: string | null;
+  },
+): Promise<ResultadoCrear> {
+  const { cobroId } = datos;
+  try {
+    const push = await deps.pey.crearPush({
+      montoCentavos: datos.montoCentavos,
+      celular: datos.celular,
+      concepto: datos.concepto,
+      numRef: datos.numRef,
+      expiracionSeg: EXPIRACION_SEG,
+      cobroId,
+      bankAccountId: datos.bankAccountId ?? null,
+    });
+
+    await deps.db.rpc("activar_cobro_push", {
+      p_cobro_id: cobroId,
+      p_transaction_id: push.transactionId,
+      p_celular_final: datos.celular.slice(-4),
+      p_expira_en: new Date(deps.ahora().getTime() + EXPIRACION_SEG * 1000).toISOString(),
+    });
+  } catch (error) {
+    await deps.db.rpc("descartar_cobro", { p_cobro_id: cobroId });
+
+    if (error instanceof ErrorPey) {
+      // Sin el número: es dato personal del cliente y no hace falta para diagnosticar.
+      console.error("[pey] crearPush falló", {
+        status: error.status,
+        tipo: error.tipo,
+        requestId: error.requestId,
+        mensaje: error.message,
+      });
+      return {
+        ok: false,
+        status: 502,
+        mensaje: "No se pudo mandar el cobro al celular. Revisa el número o cobra con QR.",
+      };
+    }
+    throw error;
+  }
+
+  const cobro = await leerCobro(deps.db, cobroId);
+  if (!cobro) throw new Error(`cobro ${cobroId} no encontrado después de crearlo`);
+  return { ok: true, cobro };
+}
+
 // Propósito: leer un cobro por id. null si no existe.
 export async function leerCobro(db: BaseDeDatos, cobroId: string): Promise<Cobro | null> {
   return db.rpc<Cobro | null>("leer_cobro", { p_cobro_id: cobroId });
@@ -163,11 +227,17 @@ export async function registrarPago(
   return resultado;
 }
 
-// Propósito: preguntar a Pey por los pagos de un QR y registrar los confirmados.
+// Propósito: preguntar a Pey por los pagos de un cobro (QR o push) y registrar los confirmados.
 // Devuelve false si Pey no respondió, para no declarar "no pagado" a ciegas.
-async function consultarPey(deps: Dependencias, codiQrId: string): Promise<boolean> {
+async function consultarPey(deps: Dependencias, cobro: Cobro): Promise<boolean> {
+  const codiQrId = cobro.codi_qr_id;
+  if (!codiQrId) return true;
   try {
-    const transacciones = await deps.pey.listarTransaccionesQr(codiQrId);
+    // Push: codi_qr_id es el transactionId de Pey (ver migración 0006).
+    const transacciones =
+      cobro.tipo === "push"
+        ? [await deps.pey.leerTransaccion(codiQrId)].filter((t): t is NonNullable<typeof t> => t !== null)
+        : await deps.pey.listarTransaccionesQr(codiQrId);
     for (const t of transacciones) {
       if (t.status !== "PAID") continue;
       await registrarPago(deps.db, {
@@ -203,7 +273,7 @@ export async function consultarCobro(deps: Dependencias, cobroId: string): Promi
   if (vencido) {
     // Última consulta antes de cerrar: si el webhook se perdió y el cliente sí
     // pagó, aquí se rescata. Si Pey no responde, no cerramos todavía.
-    const peyRespondio = await consultarPey(deps, cobro.codi_qr_id);
+    const peyRespondio = await consultarPey(deps, cobro);
     if (peyRespondio) {
       await deps.db.rpc("cerrar_cobro", { p_cobro_id: cobroId, p_estado: "fallida" });
     }
@@ -216,7 +286,7 @@ export async function consultarCobro(deps: Dependencias, cobroId: string): Promi
   });
   if (!toca) return cobro;
 
-  await consultarPey(deps, cobro.codi_qr_id);
+  await consultarPey(deps, cobro);
   return leerCobro(deps.db, cobroId);
 }
 
@@ -229,7 +299,7 @@ export async function cancelarCobro(deps: Dependencias, cobroId: string): Promis
   if (!cobro) return null;
 
   if (cobro.estado === "esperando_pago" && cobro.codi_qr_id) {
-    await consultarPey(deps, cobro.codi_qr_id);
+    await consultarPey(deps, cobro);
     await deps.db.rpc("cerrar_cobro", { p_cobro_id: cobroId, p_estado: "cancelada" });
   }
   return leerCobro(deps.db, cobroId);

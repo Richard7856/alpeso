@@ -2,7 +2,7 @@
 // El celular manda producto y gramos; aquí se valida la forma y la base
 // calcula los importes con sus propios precios.
 
-import { emitirQr, generarNumRef, MENSAJE_LIMITE, type Dependencias } from "./cobros";
+import { emitirPush, emitirQr, generarNumRef, limpiarCelular, MENSAJE_LIMITE, type Dependencias } from "./cobros";
 import { esUuid } from "./respuesta";
 import { TIENDA_DEMO } from "./tiendas";
 import type { BaseDeDatos, Cobro } from "./tipos";
@@ -121,7 +121,8 @@ const MENSAJES: Record<string, string> = {
 // Propósito: cerrar una cuenta armada en el celular: con QR CoDi o en efectivo.
 export async function cobrarCuenta(
   deps: Dependencias,
-  entrada: { renglones: unknown; etiqueta: unknown; formaPago: unknown },
+  // celular: si viene, el cobro CoDi se manda como push a ese número en vez de QR.
+  entrada: { renglones: unknown; etiqueta: unknown; formaPago: unknown; celular?: unknown },
   // Ya autorizada por quien llama (la ruta revisa la llave del dueño).
   tiendaId: string = TIENDA_DEMO,
 ): Promise<ResultadoCuenta> {
@@ -131,6 +132,11 @@ export async function cobrarCuenta(
   }
   const renglones = validarRenglones(entrada.renglones);
   if (typeof renglones === "string") return { ok: false, status: 400, mensaje: renglones };
+  const quierePush = forma === "codi" && entrada.celular !== undefined && entrada.celular !== null && entrada.celular !== "";
+  const celular = quierePush ? limpiarCelular(entrada.celular) : null;
+  if (quierePush && !celular) {
+    return { ok: false, status: 400, mensaje: "El celular debe tener 10 dígitos." };
+  }
 
   const concepto = armarConcepto(entrada.etiqueta);
   const numRef = forma === "codi" ? generarNumRef() : null;
@@ -165,14 +171,15 @@ export async function cobrarCuenta(
 
   if (!creada.cobro_id || !numRef) throw new Error("crear_cuenta no devolvió cobro para CoDi");
   // El monto que va a Pey es el que calculó la base, no uno que haya mandado el celular.
-  const qr = await emitirQr(deps, {
+  const datos = {
     cobroId: creada.cobro_id,
     montoCentavos: creada.total_centavos,
     concepto,
     numRef,
     bankAccountId: creada.bank_account_id ?? null,
-  });
-  return qr.ok ? { ok: true, forma, cobro: qr.cobro } : qr;
+  };
+  const emitido = celular ? await emitirPush(deps, { ...datos, celular }) : await emitirQr(deps, datos);
+  return emitido.ok ? { ok: true, forma, cobro: emitido.cobro } : emitido;
 }
 
 // Propósito: inicio y fin del día de hoy en hora de CDMX, como instantes exactos.

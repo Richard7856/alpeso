@@ -40,6 +40,9 @@ export interface PeySimulado extends ClientePey {
   // Cuentas bancarias "registradas", por id, y la CLABE recibida (para revisar que llegó limpia).
   cuentas: Map<string, CuentaBancariaPey & { clabe: string }>;
   ultimaCuentaQr: string | null | undefined;
+  // Pushes enviados (celular incluido) y transacciones por id para el plan B del push.
+  pushes: Array<{ celular: string; montoCentavos: number; transactionId: string }>;
+  transaccionesPush: Map<string, TransaccionPey>;
 }
 
 // Propósito: Pey de mentira que entrega QRs y deja decidir qué transacciones "existen".
@@ -52,6 +55,23 @@ export function crearPeySimulado(): PeySimulado {
     fallarAlListar: false,
     cuentas: new Map(),
     ultimaCuentaQr: undefined,
+    pushes: [],
+    transaccionesPush: new Map(),
+    async crearPush(datos) {
+      pey.llamadasCrear += 1;
+      if (pey.fallarAlCrear) {
+        const { ErrorPey } = await import("@/server/pey");
+        throw new ErrorPey("phoneNumber must be a 10-digit string", 400, "INVALID_PARAMETER", "req-2");
+      }
+      const transactionId = `pn${pey.pushes.length + 1}`;
+      pey.pushes.push({ celular: datos.celular, montoCentavos: datos.montoCentavos, transactionId });
+      return { transactionId };
+    },
+    async leerTransaccion(id) {
+      pey.llamadasListar += 1;
+      if (pey.fallarAlListar) throw new Error("Pey caído");
+      return pey.transaccionesPush.get(id) ?? null;
+    },
     async crearQr(datos) {
       pey.llamadasCrear += 1;
       pey.ultimaCuentaQr = datos.bankAccountId;

@@ -18,6 +18,9 @@ export interface CobroVista {
   expira_en: string | null;
   requiere_revision: boolean;
   pagos: number;
+  // "push": el cobro se mandó al celular del cliente; no hay QR que mostrar.
+  tipo?: "qr" | "push";
+  celular_final?: string | null;
 }
 
 const INTERVALO_SONDEO_MS = 2000;
@@ -181,7 +184,7 @@ export default function EsperaDePago({
         titulo={vencio ? "NO SE PAGÓ" : "CANCELADO"}
         nombre={nombre}
         montoCentavos={cobro.monto_centavos}
-        detalle={vencio ? "El QR venció sin recibir el pago." : "Cancelaste este cobro."}
+        detalle={vencio ? (cobro.tipo === "push" ? "El cobro venció sin recibir el pago." : "El QR venció sin recibir el pago.") : "Cancelaste este cobro."}
         textoBoton={textoAlNoPagar}
         alCerrar={() => alTerminar("no_pagada")}
         sinVibrar={!vencio}
@@ -192,9 +195,17 @@ export default function EsperaDePago({
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
       {nombre && <p className="rounded-full bg-gray-900 px-5 py-1 text-xl font-bold text-white">{nombre}</p>}
-      <p className="text-xl font-semibold text-gray-600">Escanea con la app de tu banco</p>
+      <p className="text-xl font-semibold text-gray-600">
+        {cobro.tipo === "push" ? "Cobro enviado a su celular" : "Escanea con la app de tu banco"}
+      </p>
       <p className="text-6xl font-black tabular-nums">{formatearCentavos(cobro.monto_centavos)}</p>
-      {qrImagen ? (
+      {cobro.tipo === "push" ? (
+        <div className="flex w-full max-w-xs flex-col items-center gap-3 rounded-3xl bg-green-50 p-6 text-green-900">
+          <span className="text-6xl">📲</span>
+          <p className="text-2xl font-black tabular-nums">••••{cobro.celular_final}</p>
+          <p className="text-lg">Pídele que abra la notificación de su banco y toque Pagar.</p>
+        </div>
+      ) : qrImagen ? (
         // eslint-disable-next-line @next/next/no-img-element -- es un data: URL generado en el celular; next/image no aporta nada aquí
         <img src={qrImagen} alt="Código QR de CoDi para pagar" className="w-full max-w-xs" />
       ) : (
