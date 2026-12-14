@@ -1,15 +1,19 @@
 import { connection } from "next/server";
 import { resumenDeHoy } from "@/server/cuentas";
 import { obtenerBase } from "@/server/entorno";
+import { llaveDe } from "@/server/llave";
+import { autorizar, TIENDA_DEMO } from "@/server/tiendas";
 
-// Propósito: GET /api/ventas/hoy — total vendido y pilón regalado en el día (hora de CDMX).
-export async function GET() {
-  // Sin esto Next intenta ejecutar la ruta al compilar (no usa datos de la
-  // petición) y consultaría la base durante el build. connection() la deja
-  // para cuando llega una petición real.
+// Propósito: GET /api/ventas/hoy?tienda=<id> — total vendido y pilón del día (hora de CDMX).
+// Las ventas de una tienda solo las ve su dueño.
+export async function GET(request: Request) {
   await connection();
+  const tienda = new URL(request.url).searchParams.get("tienda") || TIENDA_DEMO;
   try {
-    const resumen = await resumenDeHoy({ db: obtenerBase(), ahora: () => new Date() });
+    const db = obtenerBase();
+    const permiso = await autorizar(db, tienda, llaveDe(request));
+    if (!permiso.ok) return Response.json({ error: permiso.mensaje }, { status: permiso.status });
+    const resumen = await resumenDeHoy({ db, ahora: () => new Date() }, permiso.tiendaId);
     return Response.json(resumen, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[api/ventas/hoy] error al resumir", error);

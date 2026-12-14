@@ -4,6 +4,7 @@
 
 import { emitirQr, generarNumRef, MENSAJE_LIMITE, type Dependencias } from "./cobros";
 import { esUuid } from "./respuesta";
+import { TIENDA_DEMO } from "./tiendas";
 import type { BaseDeDatos, Cobro } from "./tipos";
 
 export interface Producto {
@@ -50,8 +51,8 @@ export type ResultadoCuenta =
   | { ok: false; status: number; mensaje: string };
 
 // Propósito: lista de productos activos para los botones.
-export async function listarProductos(db: BaseDeDatos): Promise<Producto[]> {
-  return db.rpc<Producto[]>("listar_productos", {});
+export async function listarProductos(db: BaseDeDatos, tiendaId: string = TIENDA_DEMO): Promise<Producto[]> {
+  return db.rpc<Producto[]>("listar_productos", { p_tienda_id: tiendaId });
 }
 
 // Propósito: revisar que lo que mandó el celular tenga forma de renglones.
@@ -99,12 +100,16 @@ const MENSAJES: Record<string, string> = {
   renglon_sin_importe: "Hay un renglón tan pequeño que su importe es $0.00.",
   excede_limite: MENSAJE_LIMITE,
   total_invalido: "El total de la cuenta es demasiado grande.",
+  tienda_desconocida: "La tienda no existe.",
+  codi_inactivo: "Tu CoDi todavía no está activo: Banxico tarda hasta 5 días hábiles. Mientras, cobra en efectivo.",
 };
 
 // Propósito: cerrar una cuenta armada en el celular: con QR CoDi o en efectivo.
 export async function cobrarCuenta(
   deps: Dependencias,
   entrada: { renglones: unknown; etiqueta: unknown; formaPago: unknown },
+  // Ya autorizada por quien llama (la ruta revisa la llave del dueño).
+  tiendaId: string = TIENDA_DEMO,
 ): Promise<ResultadoCuenta> {
   const forma = entrada.formaPago;
   if (forma !== "codi" && forma !== "efectivo") {
@@ -122,12 +127,14 @@ export async function cobrarCuenta(
     cuenta_id?: string;
     cobro_id?: string | null;
     total_centavos?: number;
+    bank_account_id?: string | null;
   }>("crear_cuenta", {
     p_renglones: renglones,
     p_concepto: concepto,
     p_forma_pago: forma,
     p_num_ref: numRef,
     p_limite_centavos: deps.limiteCentavos,
+    p_tienda_id: tiendaId,
   });
 
   if (!creada.ok || !creada.cuenta_id || typeof creada.total_centavos !== "number") {
@@ -149,6 +156,7 @@ export async function cobrarCuenta(
     montoCentavos: creada.total_centavos,
     concepto,
     numRef,
+    bankAccountId: creada.bank_account_id ?? null,
   });
   return qr.ok ? { ok: true, forma, cobro: qr.cobro } : qr;
 }
@@ -162,10 +170,14 @@ export function limitesDelDia(ahora: Date): { desde: Date; hasta: Date } {
 }
 
 // Propósito: "ventas de hoy": total vendido y pilón regalado en el día de CDMX.
-export async function resumenDeHoy(deps: Pick<Dependencias, "db" | "ahora">): Promise<ResumenVentas> {
+export async function resumenDeHoy(
+  deps: Pick<Dependencias, "db" | "ahora">,
+  tiendaId: string = TIENDA_DEMO,
+): Promise<ResumenVentas> {
   const { desde, hasta } = limitesDelDia(deps.ahora());
   return deps.db.rpc<ResumenVentas>("resumen_ventas", {
     p_desde: desde.toISOString(),
     p_hasta: hasta.toISOString(),
+    p_tienda_id: tiendaId,
   });
 }

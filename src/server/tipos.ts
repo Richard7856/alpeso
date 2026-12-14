@@ -21,6 +21,15 @@ export interface TransaccionPey {
   datePaid?: number;
 }
 
+// Estados de registro CoDi de una CLABE en Pey (y Banxico).
+export type EstadoCodi = "PENDING" | "PROCESSING" | "ACTIVE" | "ERROR";
+
+export interface CuentaBancariaPey {
+  id: string;
+  codiStatus: EstadoCodi;
+  errorMessage?: string;
+}
+
 export interface ClientePey {
   crearQr(datos: {
     montoCentavos: number;
@@ -28,8 +37,18 @@ export interface ClientePey {
     numRef: string;
     expiracionSeg: number;
     cobroId: string;
+    // null = cuenta ligada a la API key (tienda demo).
+    bankAccountId?: string | null;
   }): Promise<QrCreado>;
   listarTransaccionesQr(codiQrId: string): Promise<TransaccionPey[]>;
+  registrarCuentaBancaria(datos: {
+    alias: string;
+    titular: string;
+    clabe: string;
+    entidad: "PERSON" | "BUSINESS";
+    rfc?: string;
+  }): Promise<CuentaBancariaPey>;
+  leerCuentaBancaria(id: string): Promise<CuentaBancariaPey>;
 }
 
 export type EstadoCobro =

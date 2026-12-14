@@ -1,6 +1,8 @@
 import { cobrarCuenta } from "@/server/cuentas";
 import { obtenerDependencias } from "@/server/entorno";
+import { llaveDe } from "@/server/llave";
 import { cobroPublico } from "@/server/respuesta";
+import { autorizar, TIENDA_DEMO } from "@/server/tiendas";
 
 // Propósito: POST /api/cuentas — cierra una cuenta armada en el celular.
 // Recibe productos y gramos; el total lo calcula el servidor. Responde con el
@@ -12,11 +14,19 @@ export async function POST(request: Request) {
   }
 
   try {
-    const resultado = await cobrarCuenta(obtenerDependencias(), {
-      renglones: cuerpo.renglones,
-      etiqueta: cuerpo.etiqueta,
-      formaPago: cuerpo.forma_pago,
-    });
+    const deps = obtenerDependencias();
+    // Solo el dueño vende en su tienda: si no, cualquiera podría meterle cuentas falsas.
+    const permiso = await autorizar(deps.db, cuerpo.tienda_id ?? TIENDA_DEMO, llaveDe(request));
+    if (!permiso.ok) return Response.json({ error: permiso.mensaje }, { status: permiso.status });
+    const resultado = await cobrarCuenta(
+      deps,
+      {
+        renglones: cuerpo.renglones,
+        etiqueta: cuerpo.etiqueta,
+        formaPago: cuerpo.forma_pago,
+      },
+      permiso.tiendaId,
+    );
     if (!resultado.ok) {
       return Response.json({ error: resultado.mensaje }, { status: resultado.status });
     }

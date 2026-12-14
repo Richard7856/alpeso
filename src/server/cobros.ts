@@ -80,7 +80,14 @@ export function generarNumRef(): string {
 // productos (M2): así solo existe un camino hacia Pey.
 export async function emitirQr(
   deps: Dependencias,
-  datos: { cobroId: string; montoCentavos: number; concepto: string; numRef: string },
+  datos: {
+    cobroId: string;
+    montoCentavos: number;
+    concepto: string;
+    numRef: string;
+    // CLABE de la tienda registrada en Pey; null = cuenta de la API key (tienda demo).
+    bankAccountId?: string | null;
+  },
 ): Promise<ResultadoCrear> {
   const { cobroId } = datos;
   try {
@@ -90,6 +97,7 @@ export async function emitirQr(
       numRef: datos.numRef,
       expiracionSeg: EXPIRACION_SEG,
       cobroId,
+      bankAccountId: datos.bankAccountId ?? null,
     });
 
     await deps.db.rpc("activar_cobro", {

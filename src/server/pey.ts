@@ -2,7 +2,23 @@
 // (versión 2026-10-20). Si Pey cambia la API, este es el único archivo que se toca.
 
 import { centavosAPesos } from "@/lib/dinero";
-import type { ClientePey, QrCreado, TransaccionPey } from "./tipos";
+import type { ClientePey, CuentaBancariaPey, EstadoCodi, QrCreado, TransaccionPey } from "./tipos";
+
+const ESTADOS_CODI: readonly EstadoCodi[] = ["PENDING", "PROCESSING", "ACTIVE", "ERROR"];
+
+// Propósito: revisar la forma de una cuenta bancaria que devuelve Pey. La
+// respuesta trae la CLABE completa; aquí se descarta para que no viaje más lejos.
+function leerCuenta(respuesta: Record<string, unknown>): CuentaBancariaPey {
+  const estado = respuesta.codiStatus as EstadoCodi;
+  if (typeof respuesta.id !== "string" || !ESTADOS_CODI.includes(estado)) {
+    throw new ErrorPey("Pey respondió una cuenta bancaria sin id o sin codiStatus", 502, null, null);
+  }
+  return {
+    id: respuesta.id,
+    codiStatus: estado,
+    ...(typeof respuesta.errorMessage === "string" ? { errorMessage: respuesta.errorMessage } : {}),
+  };
+}
 
 // Error con el tipo y requestId que devuelve Pey, para poder reportarlo a su soporte.
 export class ErrorPey extends Error {
@@ -81,6 +97,9 @@ export function crearClientePey(config: {
           // Regresa en el webhook dentro de metadata.externalMetadata: sirve
           // para rastrear un pago aunque algo falle con codiQrId.
           metadata: { cobroId: datos.cobroId },
+          // El dinero va directo a la CLABE de la tienda. Sin este campo, Pey
+          // deposita en la cuenta de la API key: solo válido para la tienda demo.
+          ...(datos.bankAccountId ? { bankAccountId: datos.bankAccountId } : {}),
         }),
       });
 
@@ -98,6 +117,30 @@ export function crearClientePey(config: {
         { method: "GET" },
       );
       return Array.isArray(respuesta.items) ? (respuesta.items as TransaccionPey[]) : [];
+    },
+
+    // Propósito: registrar la CLABE de una tienda para que reciba CoDi.
+    // Pey la deja en PENDING y Banxico la activa en hasta 5 días hábiles.
+    async registrarCuentaBancaria(datos): Promise<CuentaBancariaPey> {
+      const respuesta = await llamar<Record<string, unknown>>("/bank-account", {
+        method: "POST",
+        body: JSON.stringify({
+          alias: datos.alias.slice(0, 255),
+          name: datos.titular.slice(0, 255),
+          clabe: datos.clabe,
+          entity: datos.entidad,
+          ...(datos.rfc ? { taxId: datos.rfc } : {}),
+        }),
+      });
+      return leerCuenta(respuesta);
+    },
+
+    // Propósito: preguntar en qué va el registro CoDi de una CLABE.
+    async leerCuentaBancaria(id): Promise<CuentaBancariaPey> {
+      const respuesta = await llamar<Record<string, unknown>>(`/bank-account/${encodeURIComponent(id)}`, {
+        method: "GET",
+      });
+      return leerCuenta(respuesta);
     },
   };
 }

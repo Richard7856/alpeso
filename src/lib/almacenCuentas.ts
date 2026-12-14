@@ -106,6 +106,12 @@ export function actualizarCuentas(cambio: (actual: EstadoCuentas) => EstadoCuent
   oyentes.forEach((oyente) => oyente());
 }
 
+// Propósito: empezar de cero al cambiar de tienda: los renglones apuntan a
+// productos de la tienda anterior y el servidor los rechazaría.
+export function reiniciarCuentas(): void {
+  actualizarCuentas(() => ESTADO_INICIAL);
+}
+
 // Propósito: total de una cuenta tal como se muestra mientras se arma.
 export function totalDeCuenta(cuenta: CuentaLocal): number {
   return cuenta.renglones.reduce((suma, r) => suma + importeCentavos(r.gramosCobrados, r.precioKgCentavos), 0);

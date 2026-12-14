@@ -1,8 +1,10 @@
 // Servidor de mentira para ver la app en la computadora sin llaves reales.
 // Imita las dos cosas con las que habla el backend:
 //   - Supabase: POST /rest/v1/rpc/<funcion>  (Postgres en memoria con las migraciones reales)
-//   - Pey:      POST /pey/codi/qr  y  GET /pey/transaction/codi/qr/<id>
+//   - Pey:      POST /pey/codi/qr, GET /pey/transaction/codi/qr/<id>,
+//               POST /pey/bank-account y GET /pey/bank-account/<id>
 // Extra: GET /pagar/<id> marca un QR como pagado, para ver la pantalla verde.
+//        GET /activar/<id> simula que Banxico activó una CLABE.
 // No se usa en producción: vive en pruebas/ y solo arranca con `npm run servidor:local`.
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -17,6 +19,7 @@ for (const archivo of readdirSync("supabase/migrations").sort()) {
 }
 
 const transacciones = new Map();
+const cuentasBancarias = new Map();
 let consecutivo = 0;
 
 // Propósito: leer el cuerpo JSON de una petición.
@@ -57,6 +60,25 @@ createServer(async (peticion, respuesta) => {
 
     const consulta = /^\/pey\/transaction\/codi\/qr\/(\w+)$/.exec(ruta);
     if (consulta) return responder(200, { items: transacciones.get(consulta[1])?.pagos ?? [] });
+
+    if (ruta === "/pey/bank-account" && peticion.method === "POST") {
+      await leerJson(peticion);
+      const id = `localba${cuentasBancarias.size + 1}`;
+      cuentasBancarias.set(id, "PENDING");
+      return responder(200, { id, codiStatus: "PENDING" });
+    }
+
+    const cuenta = /^\/pey\/bank-account\/(\w+)$/.exec(ruta);
+    if (cuenta) {
+      if (!cuentasBancarias.has(cuenta[1])) return responder(404, { error: { message: "not found" } });
+      return responder(200, { id: cuenta[1], codiStatus: cuentasBancarias.get(cuenta[1]) });
+    }
+
+    const activar = /^\/activar\/(\w+)$/.exec(ruta);
+    if (activar) {
+      cuentasBancarias.set(activar[1], "ACTIVE");
+      return responder(200, { ok: true });
+    }
 
     const pagar = /^\/pagar\/(\w+)$/.exec(ruta);
     if (pagar) {

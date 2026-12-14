@@ -49,8 +49,32 @@ export async function procesarWebhook(entrada: {
     return { status: 200, cuerpo: { ok: true, resultado: "ignorado", motivo: "cuerpo no es JSON" } };
   }
 
-  // Por ahora solo cobramos con QR. Otros eventos (push, payment link) se
-  // aceptan sin hacer nada para que Pey no los reintente.
+  // Banxico activó la CLABE de una tienda: desde ahora puede cobrar con CoDi.
+  // Pey solo manda este evento al pasar a ACTIVE (docs: webhooks/bank-account/updated).
+  if (evento.type === "bank.account.updated") {
+    const { bankAccountId, codiStatus } = evento;
+    if (typeof bankAccountId !== "string" || !["PENDING", "PROCESSING", "ACTIVE", "ERROR"].includes(codiStatus as string)) {
+      return { status: 200, cuerpo: { ok: true, resultado: "ignorado", motivo: "campos faltantes" } };
+    }
+    try {
+      // El evento trae la CLABE completa; solo se guardan el id y el estado.
+      const { resultado } = await entrada.db.rpc<{ resultado: string }>("registrar_evento_cuenta", {
+        p_webhook_id: webhookId,
+        p_tipo: evento.type,
+        p_bank_account_id: bankAccountId,
+        p_estado: codiStatus,
+      });
+      return { status: 200, cuerpo: { ok: true, resultado } };
+    } catch (error) {
+      console.error("[webhook] no se pudo registrar el estado de la cuenta", {
+        webhookId,
+        mensaje: error instanceof Error ? error.message : String(error),
+      });
+      return { status: 500, cuerpo: { error: "Error interno; reintentar." } };
+    }
+  }
+
+  // Otros eventos (push, payment link) se aceptan sin hacer nada para que Pey no los reintente.
   if (evento.type !== "codi.qr.payment_received") {
     return { status: 200, cuerpo: { ok: true, resultado: "ignorado", motivo: "tipo no manejado" } };
   }

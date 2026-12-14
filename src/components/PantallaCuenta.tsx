@@ -27,6 +27,14 @@ import {
 } from "@/lib/almacenCuentas";
 import { formatearGramos, importeCentavos, textoAGramos } from "@/lib/cuenta";
 import { formatearCentavos } from "@/lib/dinero";
+import {
+  COLORES,
+  encabezadosTienda,
+  leerTienda,
+  leerTiendaServidor,
+  suscribirTienda,
+  TIENDA_DEMO,
+} from "@/lib/tiendaActiva";
 
 interface Producto {
   id: string;
@@ -79,6 +87,12 @@ export default function PantallaCuenta() {
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
   const [prueba, setPrueba] = useState<TipoAviso | null>(null);
   const bascula = useBascula();
+  const tienda = useSyncExternalStore(suscribirTienda, leerTienda, leerTiendaServidor);
+  // Estado CoDi de la tienda propia (la demo siempre puede cobrar). Mientras
+  // Banxico no active la CLABE, el botón de CoDi queda apagado y se cobra en efectivo.
+  const [codiEstado, setCodiEstado] = useState<{ tiendaId: string; estado: string } | null>(null);
+  const codiListo = tienda.id === TIENDA_DEMO || (codiEstado?.tiendaId === tienda.id && codiEstado.estado === "ACTIVE");
+  const tema = COLORES[tienda.color];
 
   const activa = estado.cuentas.find((c) => c.id === estado.activaId) ?? estado.cuentas[0];
   const total = totalDeCuenta(activa);
@@ -103,7 +117,7 @@ export default function PantallaCuenta() {
   // Carga el catálogo. `intento` cambia al tocar "Reintentar".
   useEffect(() => {
     let vigente = true;
-    fetch("/api/productos", { cache: "no-store" })
+    fetch(`/api/productos?tienda=${tienda.id}`, { cache: "no-store" })
       .then(async (respuesta) => {
         const datos = await respuesta.json();
         if (!vigente) return;
@@ -117,7 +131,24 @@ export default function PantallaCuenta() {
     return () => {
       vigente = false;
     };
-  }, [intento]);
+  }, [intento, tienda.id]);
+
+  // Pregunta si la CLABE de la tienda ya puede cobrar con CoDi.
+  useEffect(() => {
+    if (tienda.id === TIENDA_DEMO) return;
+    let vigente = true;
+    fetch(`/api/tiendas/${tienda.id}`, { cache: "no-store", headers: encabezadosTienda(tienda) })
+      .then(async (r) => {
+        const datos = await r.json();
+        if (vigente && r.ok) setCodiEstado({ tiendaId: tienda.id, estado: datos.tienda.codi_estado as string });
+      })
+      .catch(() => {
+        // Sin conexión el botón sigue apagado; el servidor rechazaría el cobro de todos modos.
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [tienda]);
 
   // Propósito: cerrar cualquier hoja y limpiar lo tecleado.
   function cerrarHoja() {
@@ -181,8 +212,9 @@ export default function PantallaCuenta() {
     try {
       const respuesta = await fetch("/api/cuentas", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...encabezadosTienda(tienda) },
         body: JSON.stringify({
+          tienda_id: tienda.id,
           forma_pago: formaPago,
           etiqueta: activa.nombre,
           renglones: activa.renglones.map((r) => ({
@@ -315,6 +347,16 @@ export default function PantallaCuenta() {
 
   return (
     <main className="mx-auto flex h-dvh w-full max-w-md flex-col">
+      <div className={`flex items-center justify-between gap-2 px-3 py-1.5 text-white ${tema.fuerte}`}>
+        <Link href="/mi-tienda" className="truncate text-sm font-black">
+          {tienda.nombre} ›
+        </Link>
+        {tienda.id === TIENDA_DEMO && (
+          <Link href="/crear" className="shrink-0 rounded-full bg-white/20 px-3 py-0.5 text-xs font-bold">
+            ✨ Crea tu tienda
+          </Link>
+        )}
+      </div>
       <header className="flex items-center gap-2 border-b border-gray-200 p-2">
         <div className="flex flex-1 gap-2 overflow-x-auto">
           {estado.cuentas.map((cuenta) => {
@@ -479,12 +521,17 @@ export default function PantallaCuenta() {
           </button>
           <button
             onClick={() => cobrar("codi")}
-            disabled={activa.renglones.length === 0 || enviando}
+            disabled={activa.renglones.length === 0 || enviando || !codiListo}
             className="flex-1 rounded-2xl bg-green-600 px-4 py-4 text-xl font-bold text-white disabled:opacity-40"
           >
-            {enviando ? "Generando QR…" : "Cobrar con CoDi"}
+            {enviando ? "Generando QR…" : codiListo ? "Cobrar con CoDi" : "CoDi en trámite"}
           </button>
         </div>
+        {!codiListo && (
+          <Link href="/mi-tienda" className="text-center text-sm text-gray-600">
+            Tu CLABE aún no está activa en CoDi. Mientras, cobra en efectivo. <span className="font-bold underline">Ver estado</span>
+          </Link>
+        )}
       </footer>
 
       {hoja && (

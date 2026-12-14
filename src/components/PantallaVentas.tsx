@@ -3,6 +3,7 @@
 // Ventas de hoy (M3): cuánto se vendió y cuánto pilón se regaló, en kilos y en pesos.
 // Todo viene calculado del servidor; aquí solo se muestra.
 
+import { encabezadosTienda, leerTienda } from "@/lib/tiendaActiva";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatearGramos } from "@/lib/cuenta";
@@ -33,7 +34,8 @@ export default function PantallaVentas() {
   // Pide el resumen al entrar y cada vez que se toca "Actualizar".
   useEffect(() => {
     let vigente = true;
-    fetch("/api/ventas/hoy", { cache: "no-store" })
+    const tienda = leerTienda();
+    fetch(`/api/ventas/hoy?tienda=${tienda.id}`, { cache: "no-store", headers: encabezadosTienda(tienda) })
       .then(async (respuesta) => {
         const datos = await respuesta.json();
         if (!vigente) return;

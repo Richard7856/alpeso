@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import type { Dependencias } from "@/server/cobros";
-import type { BaseDeDatos, ClientePey, TransaccionPey } from "@/server/tipos";
+import type { BaseDeDatos, ClientePey, CuentaBancariaPey, TransaccionPey } from "@/server/tipos";
 
 // Propósito: base nueva y vacía por prueba, para que una no contamine a otra.
 export async function crearBaseDePrueba(): Promise<{ db: BaseDeDatos; pg: PGlite }> {
@@ -37,6 +37,9 @@ export interface PeySimulado extends ClientePey {
   llamadasListar: number;
   fallarAlCrear: boolean;
   fallarAlListar: boolean;
+  // Cuentas bancarias "registradas", por id, y la CLABE recibida (para revisar que llegó limpia).
+  cuentas: Map<string, CuentaBancariaPey & { clabe: string }>;
+  ultimaCuentaQr: string | null | undefined;
 }
 
 // Propósito: Pey de mentira que entrega QRs y deja decidir qué transacciones "existen".
@@ -47,8 +50,11 @@ export function crearPeySimulado(): PeySimulado {
     llamadasListar: 0,
     fallarAlCrear: false,
     fallarAlListar: false,
-    async crearQr() {
+    cuentas: new Map(),
+    ultimaCuentaQr: undefined,
+    async crearQr(datos) {
       pey.llamadasCrear += 1;
+      pey.ultimaCuentaQr = datos.bankAccountId;
       if (pey.fallarAlCrear) {
         const { ErrorPey } = await import("@/server/pey");
         throw new ErrorPey("API key does not have CoDi enabled", 400, "INVALID_STATE", "req-1");
@@ -60,6 +66,16 @@ export function crearPeySimulado(): PeySimulado {
       pey.llamadasListar += 1;
       if (pey.fallarAlListar) throw new Error("Pey caído");
       return pey.transacciones.get(codiQrId) ?? [];
+    },
+    async registrarCuentaBancaria(datos) {
+      const id = `ba${pey.cuentas.size + 1}`;
+      pey.cuentas.set(id, { id, codiStatus: "PENDING", clabe: datos.clabe });
+      return { id, codiStatus: "PENDING" };
+    },
+    async leerCuentaBancaria(id) {
+      const cuenta = pey.cuentas.get(id);
+      if (!cuenta) throw new Error("cuenta desconocida");
+      return { id, codiStatus: cuenta.codiStatus };
     },
   };
   return pey;
