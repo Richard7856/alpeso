@@ -5,9 +5,9 @@
 // Nada se guarda hasta el paso 2: lo que propone la IA es solo un borrador.
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatearCentavos } from "@/lib/dinero";
-import { COLORES, linkDeRespaldo, usarTienda, type ColorTienda, type TiendaLocal } from "@/lib/tiendaActiva";
+import { COLORES, encabezadosTienda, linkDeRespaldo, usarTienda, type ColorTienda, type TiendaLocal } from "@/lib/tiendaActiva";
 import EstadoCodi, { type TiendaVista } from "./EstadoCodi";
 import FormularioClabe from "./FormularioClabe";
 
@@ -58,6 +58,21 @@ export default function CrearTienda() {
   const [mensaje, setMensaje] = useState(0);
   const [tienda, setTienda] = useState<TiendaLocal | null>(null);
   const [vista, setVista] = useState<TiendaVista | null>(null);
+
+  // Al terminar, si la CLABE quedó en trámite, se vuelve a leer cada 10 s: hay CLABEs que
+  // Banxico activa al momento y el vendedor debe verlo sin recargar. El servidor limita
+  // las consultas a Pey a una cada 30 s.
+  const enTramite = vista?.codi_estado === "PENDING" || vista?.codi_estado === "PROCESSING";
+  useEffect(() => {
+    if (!enTramite || !tienda) return;
+    const reloj = setInterval(() => {
+      fetch(`/api/tiendas/${tienda.id}`, { cache: "no-store", headers: encabezadosTienda(tienda) })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((datos) => datos?.tienda && setVista(datos.tienda as TiendaVista))
+        .catch(() => {});
+    }, 10_000);
+    return () => clearInterval(reloj);
+  }, [enTramite, tienda]);
   const [escuchando, setEscuchando] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const reconocedor = useRef<Reconocedor | null>(null);

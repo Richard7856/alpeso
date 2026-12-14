@@ -63,6 +63,15 @@ export default function MiTienda() {
     };
   }, [tienda, vuelta]);
 
+  // Mientras la CLABE está en trámite, se vuelve a leer cada 10 s para que el cambio a
+  // "activa" se vea sin recargar. El servidor solo consulta a Pey cada 30 s como máximo.
+  const enTramite = vista?.codi_estado === "PENDING" || vista?.codi_estado === "PROCESSING";
+  useEffect(() => {
+    if (!enTramite) return;
+    const reloj = setInterval(() => setVuelta((v) => v + 1), 10_000);
+    return () => clearInterval(reloj);
+  }, [enTramite]);
+
   const tema = COLORES[tienda.color];
   const esDemo = tienda.id === TIENDA_DEMO;
 

@@ -37,9 +37,9 @@ Sin báscula a la mano, el peso se escribe con el teclado. **Dictar cuenta** per
 
 ## 4. Crear tu propia tienda (opcional)
 
-1. Abre https://alpeso.vercel.app/crear y di o escribe qué vendes y a cuánto ("jitomate a 28 el kilo, aguacate a 15 la pieza").
+1. Abre https://alpeso.vercel.app/crear y di o escribe qué vendes y a cuánto ("jitomate a 28 el kilo, plátano a 22, limón a 35").
 2. Revisa lo que propone la IA y guarda.
-3. En **Mi tienda** puedes registrar una CLABE en Pey. Banxico la activa en hasta 5 días hábiles; mientras tanto la tienda cobra en efectivo.
+3. Liga una CLABE: se registra en Pey y la pantalla muestra en vivo cuando Banxico la activa (puede tardar hasta 5 días hábiles; mientras tanto la tienda cobra en efectivo). También se hace después en **Mi tienda**.
 4. Tu tienda en línea queda en su propio link.
 
 La llave de tu tienda se guarda en ese navegador: solo ese celular puede venderle.
