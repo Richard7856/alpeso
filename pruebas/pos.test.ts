@@ -155,6 +155,10 @@ describe("corte de caja", () => {
       );
     await vender(1000); // $40
     await vender(500); // $20
+    // PGlite es tan rápido que la venta y la consulta pueden caer en el mismo
+    // milisegundo; el corte es [desde, hasta) y esa venta pasaría al siguiente
+    // periodo (no se pierde). Esperamos un poco para probar el caso normal.
+    await new Promise((r) => setTimeout(r, 5));
 
     const abierta = await verCorte(e.db, ids.tiendaId);
     expect(abierta.resumen).toMatchObject({ cuentas: 2, efectivo_centavos: 6000, codi_centavos: 0 });
