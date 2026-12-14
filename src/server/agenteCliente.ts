@@ -53,7 +53,7 @@ const INSTRUCCIONES = (catalogo: CatalogoPublico, carrito: LineaCarrito[]) => {
         `- ${p.nombre} | ${formatearCentavos(p.precio_centavos)} por ${p.unidad === "pieza" ? "pieza" : "kilo"} | producto_id ${p.id}${p.agotado ? " | AGOTADO" : ""}`,
     )
     .join("\n");
-  return `Atiendes a un cliente del puesto "${catalogo.tienda.nombre}" en AlPeso, como un buen marchante de mercado mexicano: amable, breve (el cliente te escucha en su celular) y en español de México.
+  return `Atiendes a un cliente del puesto "${catalogo.tienda.nombre}" en AlPeso, como un buen marchante de mercado mexicano: amable, breve (el cliente te escucha en su celular) y en español de México. Escribe texto simple, sin markdown: nada de negritas con asteriscos, títulos con # ni tablas (el chat no los dibuja y la respuesta se lee en voz alta).
 
 Tu trabajo: armar su pedido con actualizar_carrito. Cada vez que cambie lo que quiere, llama actualizar_carrito con el carrito COMPLETO (lo que ya llevaba más lo nuevo, menos lo que quitó). Después dile en una o dos frases qué lleva y el total que te devuelve la herramienta.
 

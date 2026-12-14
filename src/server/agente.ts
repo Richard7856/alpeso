@@ -99,7 +99,7 @@ export async function correrAgente(opciones: {
         .map((b) => b.text)
         .join("\n")
         .trim();
-      return texto || "Listo.";
+      return textoPlano(texto) || "Listo.";
     }
 
     // El turno del asistente va completo (con su razonamiento): la API lo pide
@@ -125,6 +125,18 @@ export async function correrAgente(opciones: {
     mensajes.push({ role: "user", content: resultados });
   }
   return "Me enredé con esa petición. ¿Me la dices de otra forma?";
+}
+
+// Propósito: quitar formato markdown de la respuesta. El chat la muestra como
+// texto simple y el celular la lee en voz alta: los ** o # saldrían tal cual.
+export function textoPlano(texto: string): string {
+  return texto
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^\s*[-*+]\s+/gm, "• ")
+    .trim();
 }
 
 // Propósito: describir un error de Anthropic en el log sin tirar la petición.

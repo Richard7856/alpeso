@@ -259,3 +259,10 @@ describe("agente del cliente", () => {
     expect(r.carrito).toEqual([{ producto_id: ids.mangoId, cantidad: 2000 }, { producto_id: ids.aguacateId, cantidad: 3000 }]);
   });
 });
+
+describe("textoPlano", () => {
+  it("quita negritas, títulos y viñetas de markdown", async () => {
+    const { textoPlano } = await import("@/server/agente");
+    expect(textoPlano("## Hoy\n- **Vendido:** $0.00\n- `Pilón`: $5.60")).toBe("Hoy\n• Vendido: $0.00\n• Pilón: $5.60");
+  });
+});
