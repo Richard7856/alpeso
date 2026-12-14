@@ -59,6 +59,41 @@ const ESCENAS = [
     titulo: "El ticket, al WhatsApp del cliente.",
     texto: "Con lo que pagó y el pilón que le regalaste, para que se note el detalle. Y si hay que devolver, la devolución queda anotada y se descuenta del corte de caja.",
   },
+  {
+    etiqueta: "Arranca hablando",
+    titulo: "Tu tienda, armada con lo que dices.",
+    texto: "Cuentas qué vendes y a cuánto; la IA arma el catálogo y tú lo corriges. Nadie captura producto por producto.",
+  },
+  {
+    etiqueta: "CoDi con tu CLABE",
+    titulo: "Cada cobro llega directo a tu cuenta.",
+    texto: "AlPeso registra tu CLABE en Pey. CoDi es instantáneo y sin comisión por transacción. Banxico la activa en hasta 5 días hábiles; mientras, vendes en efectivo.",
+  },
+  {
+    etiqueta: "Tu link",
+    titulo: "Tu tienda en línea ya existe.",
+    texto: "Mismo catálogo e inventario que el puesto, en un link para mandar por WhatsApp. Sin programar.",
+  },
+  {
+    etiqueta: "Báscula",
+    titulo: "Conecta tu báscula desde el navegador.",
+    texto: "Báscula Bluetooth con Chrome en Android o computadora. El peso entra solo al renglón.",
+  },
+  {
+    etiqueta: "Próximamente · CoDi push",
+    titulo: "El cobro, directo al celular del cliente.",
+    texto: "Sin escanear un QR: le llega la notificación de su banco con el monto y paga con un toque. Ideal para pedidos en línea.",
+  },
+  {
+    etiqueta: "Próximamente · WhatsApp",
+    titulo: "El agente también atiende tu WhatsApp.",
+    texto: "El cliente manda una nota de voz, el agente arma el pedido y le cobra con CoDi.",
+  },
+  {
+    etiqueta: "Próximamente · Foto",
+    titulo: "Tu catálogo desde una foto.",
+    texto: "Del pizarrón de precios del puesto o de la lista que ya mandas por WhatsApp.",
+  },
 ];
 
 const FRASE =
@@ -159,7 +194,7 @@ function Portada() {
               Abrir la app
             </Link>
             <Link href="/demo" className="rounded-2xl border border-white/20 px-8 py-4 text-lg font-bold text-white transition hover:bg-white/10">
-              ▶ Ver la demo (90 s)
+              ▶ Ver la demo (2 min)
             </Link>
           </div>
           <p className="entrar mt-4 text-sm text-gray-500" style={{ animationDelay: "900ms" }}>
@@ -232,7 +267,7 @@ function Recorrido() {
                   i === activa ? "opacity-100 translate-y-0" : "opacity-40 translate-y-4"
                 }`}
               >
-                <p className="text-sm font-black uppercase tracking-[0.2em] text-emerald-400">
+                <p className={`text-sm font-black uppercase tracking-[0.2em] ${e.etiqueta.startsWith("Próximamente") ? "text-sky-300" : "text-emerald-400"}`}>
                   {String(i + 1).padStart(2, "0")} · {e.etiqueta}
                 </p>
                 <h2 className="mt-3 text-3xl font-black leading-tight tracking-tight sm:text-5xl">{e.titulo}</h2>
@@ -314,7 +349,7 @@ function Cierre() {
           <div className="brillo absolute left-1/2 top-1/2 -z-10 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-500/30 blur-3xl" />
           <h2 className="text-5xl font-black tracking-tight sm:text-7xl">Pruébalo ahora.</h2>
           <p className="mx-auto mt-4 max-w-xl text-lg text-gray-300">
-            Mira la demo completa en 90 segundos o abre la app con la tienda de ejemplo.
+            Mira la demo completa en 2 minutos o abre la app con la tienda de ejemplo.
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-4">
             <Link
@@ -337,6 +372,7 @@ function Cierre() {
             <li>El asistente y el agente de la tienda usan IA (Claude). Los cambios al catálogo los confirma el vendedor y el total del pedido lo calcula el servidor, no la IA.</li>
             <li>Pey no tiene reembolsos: las devoluciones se entregan en efectivo y se restan del corte.</li>
             <li>Pagar con QR desde el mismo celular del cliente es incómodo; por eso existe “pagar al recoger”. Mandar el cobro directo al celular (CoDi push) es el siguiente paso.</li>
+            <li>Lo marcado “Próximamente” (CoDi push, agente en WhatsApp, catálogo desde foto) todavía no está construido.</li>
             <li>Las pantallas de esta página y la demo son ilustrativas; los precios y cifras son de ejemplo.</li>
           </ul>
           <p className="mt-6">AlPeso · Hackatón México 2026 · Cobro CoDi mediante la API de Pey.</p>

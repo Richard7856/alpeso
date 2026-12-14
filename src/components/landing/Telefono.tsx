@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 // Pantallas de la historia, dibujadas con código y no con capturas: así no se
 // desactualizan cuando cambia la app y pesan casi nada en un celular con datos.
 
-export const TOTAL_ESCENAS = 10;
+export const TOTAL_ESCENAS = 17;
 
 const PRODUCTOS = [
   ["🍅", "Jitomate", "$28"],
@@ -422,6 +422,202 @@ function PantallaTicket({ activo }: { activo: boolean }) {
   );
 }
 
+/** Propósito: pantalla 11, el vendedor describe su puesto hablando y la IA arma el catálogo (borrador que él corrige). */
+function PantallaCrear({ activo }: { activo: boolean }) {
+  const etapa = useEtapa(activo, [500, 1700, 2600, 3000, 3400, 3800, 4600]);
+  const productos = [
+    ["🍅", "Jitomate", "$28.00/kg"],
+    ["🧅", "Cebolla", "$25.00/kg"],
+    ["🍋", "Limón", "$40.00/kg"],
+    ["🥑", "Aguacate", "$15.00/pz"],
+  ];
+  return (
+    <div className="flex h-full flex-col bg-white">
+      <div className="px-4 pt-3 text-base font-black leading-tight">Crea tu tienda en un minuto</div>
+      <div className="flex flex-col gap-2 p-3">
+        <Burbuja de="yo" visible={etapa >= 1}>
+          🎤 Soy Lupita, vendo jitomate a 28 el kilo, cebolla a 25, limón a 40 y aguacate a 15 la pieza.
+        </Burbuja>
+        {etapa === 2 && <div className="aparecer text-center text-[11px] font-bold text-gray-500">✨ Armando tu catálogo…</div>}
+      </div>
+      <div className="space-y-1.5 px-3">
+        {productos.map(([icono, nombre, precio], i) =>
+          etapa >= 3 + i ? (
+            <div key={nombre} className="aparecer flex items-center justify-between rounded-xl bg-gray-100 px-3 py-2 text-[11px]">
+              <span className="font-bold">{icono} {nombre}</span>
+              <span className="rounded-md border border-gray-300 bg-white px-2 py-0.5 tabular-nums">{precio}</span>
+            </div>
+          ) : null,
+        )}
+      </div>
+      <div className={`m-3 mt-auto rounded-2xl bg-emerald-600 py-3 text-center text-xs font-black text-white transition-opacity ${etapa >= 7 ? "opacity-100" : "opacity-30"}`}>
+        Se ve bien, crear mi tienda
+      </div>
+    </div>
+  );
+}
+
+/** Propósito: pantalla 12, se liga la CLABE del vendedor: cada cobro CoDi llega directo a su cuenta. */
+function PantallaClabe({ activo }: { activo: boolean }) {
+  const etapa = useEtapa(activo, [700, 1800, 3000, 4200]);
+  const pasos = ["CLABE registrada en Pey", "Banxico la está validando", "CoDi activo"];
+  return (
+    <div className="flex h-full flex-col bg-white p-4">
+      <div className="text-base font-black leading-tight">Liga tu CLABE para cobrar con CoDi</div>
+      <div className="mt-3 rounded-xl border-2 border-gray-200 px-3 py-2 font-mono text-sm tabular-nums">
+        {etapa >= 1 ? "012 180 •••• •••• 5678" : <span className="text-gray-300">18 dígitos</span>}
+      </div>
+      <div className="mt-4 space-y-2">
+        {pasos.map((texto, i) => (
+          <div key={texto} className={`flex items-center gap-2 text-xs font-bold transition-opacity ${etapa >= i + 2 ? "opacity-100" : "opacity-25"}`}>
+            <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] text-white ${etapa >= i + 2 ? "bg-emerald-600" : "bg-gray-300"}`}>✓</span>
+            {texto}
+          </div>
+        ))}
+      </div>
+      {etapa >= 4 && (
+        <div className="aparecer mt-4 rounded-2xl bg-emerald-50 p-3 text-[11px] text-emerald-900">
+          <b>Cada cobro llega directo a tu cuenta.</b> Sin terminal y sin comisión por transacción.
+        </div>
+      )}
+      <p className="mt-auto text-[10px] text-gray-400">Banxico tarda hasta 5 días hábiles. Mientras, vendes en efectivo.</p>
+    </div>
+  );
+}
+
+/** Propósito: pantalla 13, la tienda en línea ya existe al terminar: un link para compartir por WhatsApp. */
+function PantallaLink({ activo }: { activo: boolean }) {
+  const etapa = useEtapa(activo, [600, 1800]);
+  return (
+    <div className="flex h-full flex-col bg-white p-4">
+      <div className="rounded-2xl bg-orange-500 p-4 text-white">
+        <div className="text-[10px] font-bold opacity-80">Tu tienda en línea ya existe</div>
+        <div className="text-xl font-black">Frutas Lupita</div>
+        <div className="mt-2 rounded-lg bg-white/20 px-2 py-1 font-mono text-[10px]">alpeso.vercel.app/t/frutas-lupita</div>
+      </div>
+      <div className={`mt-3 grid grid-cols-2 gap-2 text-center text-[11px] font-black transition-opacity ${etapa >= 1 ? "opacity-100" : "opacity-0"}`}>
+        <span className="rounded-xl bg-gray-900 py-2 text-white">Copiar link</span>
+        <span className="rounded-xl bg-[#25d366] py-2 text-white">Compartir</span>
+      </div>
+      {etapa >= 2 && (
+        <div className="aparecer mt-4 space-y-1.5 text-[11px]">
+          <div className="rounded-xl bg-gray-100 px-3 py-2">🎤 Tus clientes piden hablando o tocando</div>
+          <div className="rounded-xl bg-gray-100 px-3 py-2">💸 Pagan con CoDi o al recoger</div>
+          <div className="rounded-xl bg-gray-100 px-3 py-2">📦 Mismo catálogo e inventario que el puesto</div>
+        </div>
+      )}
+      <p className="mt-auto text-[10px] text-gray-400">Sin programar y sin subir productos uno por uno.</p>
+    </div>
+  );
+}
+
+/** Propósito: pantalla 14, se conecta la báscula Bluetooth desde el navegador. */
+function PantallaBascula({ activo }: { activo: boolean }) {
+  const etapa = useEtapa(activo, [600, 1700, 2800]);
+  return (
+    <div className="flex h-full flex-col bg-white p-4">
+      <div className="text-base font-black">Conectar báscula</div>
+      <div className="relative mx-auto mt-6 flex h-28 w-28 items-center justify-center">
+        {etapa >= 1 && etapa < 3 && [0, 1].map((i) => (
+          <span key={i} className="onda absolute h-16 w-16 rounded-full border-4 border-blue-400/60" style={{ animationDelay: `${i * 400}ms` }} />
+        ))}
+        <span className={`relative flex h-16 w-16 items-center justify-center rounded-full text-3xl ${etapa >= 3 ? "bg-emerald-600" : "bg-blue-500"}`}>⚖️</span>
+      </div>
+      <div className="mt-4 rounded-2xl border-2 border-gray-200 p-3 text-[11px]">
+        <div className="font-bold text-gray-500">Dispositivos cerca</div>
+        {etapa >= 2 ? (
+          <div className="aparecer mt-2 flex items-center justify-between rounded-xl bg-gray-100 px-3 py-2">
+            <span className="font-bold">Báscula Bluetooth</span>
+            <span className={`font-black ${etapa >= 3 ? "text-emerald-700" : "text-blue-600"}`}>{etapa >= 3 ? "Conectada ✓" : "Emparejar"}</span>
+          </div>
+        ) : (
+          <div className="mt-2 text-gray-400">Buscando…</div>
+        )}
+      </div>
+      {etapa >= 3 && <div className="aparecer mt-3 text-center text-xs font-black text-emerald-700">El peso entra solo al renglón</div>}
+      <p className="mt-auto text-[10px] text-gray-400">Web Bluetooth: Chrome en Android o computadora.</p>
+    </div>
+  );
+}
+
+/** Propósito: pantalla 15 (próximamente), CoDi push: el cobro llega como notificación al celular del cliente. */
+function PantallaPush({ activo }: { activo: boolean }) {
+  const etapa = useEtapa(activo, [600, 1900, 3200]);
+  return (
+    <div className="relative flex h-full flex-col bg-gradient-to-b from-indigo-900 to-gray-900 p-3 text-white">
+      <div className="mt-2 text-center text-4xl font-thin tabular-nums">10:42</div>
+      <div className="text-center text-[10px] opacity-70">Celular del cliente</div>
+      {etapa >= 1 && (
+        <div className="aparecer mt-6 rounded-2xl bg-white/95 p-3 text-[11px] text-gray-900 shadow-xl">
+          <div className="flex items-center gap-2 text-[10px] font-bold text-gray-500">🏦 TU BANCO · CoDi</div>
+          <div className="mt-1 font-black">Frutas Lupita te cobra $101.00</div>
+          <div className="text-gray-600">Pedido #482 · Jitomate y aguacate</div>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-center font-black">
+            <span className="rounded-lg bg-gray-100 py-1.5">Rechazar</span>
+            <span className={`rounded-lg py-1.5 text-white transition-colors ${etapa >= 2 ? "bg-emerald-700 scale-95" : "bg-emerald-600"}`}>Pagar</span>
+          </div>
+        </div>
+      )}
+      {etapa >= 3 && (
+        <div className="aparecer mt-4 rounded-2xl bg-emerald-500 p-3 text-center text-sm font-black">✓ Pagado · $101.00</div>
+      )}
+      <p className="mt-auto text-center text-[10px] opacity-70">Sin escanear nada: solo su número de celular.</p>
+    </div>
+  );
+}
+
+/** Propósito: pantalla 16 (próximamente), el mismo agente de la tienda atendiendo por WhatsApp. */
+function PantallaWhatsAgente({ activo }: { activo: boolean }) {
+  const etapa = useEtapa(activo, [500, 1500, 2600, 3700]);
+  return (
+    <div className="flex h-full flex-col bg-[#efe7dd]">
+      <div className="bg-[#075e54] px-4 py-3 text-white">
+        <div className="text-sm font-black">Frutas Lupita</div>
+        <div className="text-[10px] opacity-80">Cuenta de empresa · atiende AlPeso</div>
+      </div>
+      <div className="flex flex-col gap-2 p-3 text-[11px]">
+        {etapa >= 1 && <div className="aparecer ml-auto max-w-[85%] rounded-xl rounded-tr-none bg-[#dcf8c6] px-3 py-2">🎤 Nota de voz · 0:06</div>}
+        {etapa === 2 && <div className="aparecer max-w-[60%] rounded-xl bg-white px-3 py-2 text-gray-500">escribiendo…</div>}
+        {etapa >= 3 && (
+          <div className="aparecer max-w-[85%] rounded-xl rounded-tl-none bg-white px-3 py-2">
+            ¡Claro! 2 kg de jitomate y 3 aguacates: $101.00. ¿Se lo cobro a este número con CoDi?
+          </div>
+        )}
+        {etapa >= 4 && <div className="aparecer ml-auto max-w-[85%] rounded-xl rounded-tr-none bg-[#dcf8c6] px-3 py-2">Sí, porfa 🙏</div>}
+      </div>
+    </div>
+  );
+}
+
+/** Propósito: pantalla 17 (próximamente), el catálogo sale de una foto de la lista de precios del puesto. */
+function PantallaFoto({ activo }: { activo: boolean }) {
+  const etapa = useEtapa(activo, [600, 1800, 2300, 2800, 3300]);
+  const lineas = [["Jitomate", "28"], ["Cebolla", "25"], ["Limón", "40"], ["Papa", "22"]];
+  return (
+    <div className="flex h-full flex-col bg-white p-3">
+      <div className="text-base font-black">Tu catálogo desde una foto</div>
+      <div className={`relative mt-3 rounded-xl bg-gray-800 p-3 font-[cursive] text-[13px] leading-relaxed text-white ${etapa >= 1 ? "" : "opacity-40"}`}>
+        {lineas.map(([n, p]) => (
+          <div key={n}>{n} ....... ${p}</div>
+        ))}
+        {etapa === 1 && <span className="latido absolute inset-x-0 top-1/2 h-0.5 bg-emerald-400" />}
+        <span className="absolute right-2 top-2 text-[9px] font-sans opacity-70">📷 Pizarrón</span>
+      </div>
+      <div className="mt-3 space-y-1.5">
+        {lineas.map(([n, p], i) =>
+          etapa >= i + 2 ? (
+            <div key={n} className="aparecer flex justify-between rounded-xl bg-gray-100 px-3 py-2 text-[11px]">
+              <span className="font-bold">{n}</span>
+              <span className="tabular-nums">${p}.00/kg</span>
+            </div>
+          ) : null,
+        )}
+      </div>
+      <p className="mt-auto text-[10px] text-gray-400">También desde la lista que ya mandas por WhatsApp.</p>
+    </div>
+  );
+}
+
 const PANTALLAS = [
   PantallaProductos,
   PantallaCuentas,
@@ -433,6 +629,13 @@ const PANTALLAS = [
   PantallaTiendaEnLinea,
   PantallaPedidos,
   PantallaTicket,
+  PantallaCrear,
+  PantallaClabe,
+  PantallaLink,
+  PantallaBascula,
+  PantallaPush,
+  PantallaWhatsAgente,
+  PantallaFoto,
 ];
 
 /** Propósito: el celular que cuenta la historia; cambia de pantalla con un fundido según la escena. */
