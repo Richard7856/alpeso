@@ -68,6 +68,11 @@ describe("catálogo", () => {
 
   it("sin IA arma el catálogo de renglones con precio", () => {
     // "cebolla 24.50": la "a" final del nombre no se confunde con "a $24".
+    // Descripción en oraciones: se corta en ". " y se quita el verbo.
+    expect(catalogoDesdeTexto("Tengo un puesto los domingos. Vendo mango a 40, fresa, papaya a 30.")).toEqual([
+      { nombre: "Mango", precio_kg_centavos: 4000 },
+      { nombre: "Papaya", precio_kg_centavos: 3000 },
+    ]);
     expect(catalogoDesdeTexto("papa 22, cebolla 24.50")).toEqual([
       { nombre: "Papa", precio_kg_centavos: 2200 },
       { nombre: "Cebolla", precio_kg_centavos: 2450 },

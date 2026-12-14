@@ -212,10 +212,12 @@ export async function ligarClabe(
 /** Propósito: armar un catálogo sin IA a partir de renglones "jitomate 28". Respaldo si la IA falla. */
 export function catalogoDesdeTexto(texto: string): ProductoNuevo[] {
   const productos: ProductoNuevo[] = [];
-  for (const linea of texto.split(/[\n,;:]+/)) {
-    const m = /^\s*(\p{L}[\p{L} ]*?)(?:\s+a)?\s+\$?\s*(\d{1,5})(?:[.,](\d{1,2}))?\s*(?:\/?\s*(?:kg|kilo|el kilo))?\s*$/iu.exec(linea);
+  // Se corta también en ". " (fin de oración) pero no en "24.50": el punto decimal no lleva espacio.
+  for (const linea of texto.split(/[\n,;:]+|\.\s+/)) {
+    const m = /^\s*(\p{L}[\p{L} ]*?)(?:\s+a)?\s+\$?\s*(\d{1,5})(?:[.,](\d{1,2}))?\s*(?:\/?\s*(?:kg|kilo|el kilo))?\s*\.?\s*$/iu.exec(linea);
     if (!m) continue;
-    const nombre = m[1].trim();
+    // "Vendo mango a 40" → "mango": el verbo no es parte del producto.
+    const nombre = m[1].replace(/^(?:(?:vendo|tengo|manejo|tambi[eé]n|y)\s+)+/iu, "").trim();
     const centavos = Number(m[2]) * 100 + (m[3] ? Number(m[3].padEnd(2, "0")) : 0);
     if (nombre && centavos > 0) {
       productos.push({ nombre: nombre[0].toLocaleUpperCase("es-MX") + nombre.slice(1), precio_kg_centavos: centavos });
