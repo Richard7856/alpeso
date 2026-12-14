@@ -138,6 +138,15 @@ export default function MiTienda() {
         </>
       )}
 
+      <nav className="grid grid-cols-2 gap-2">
+        <Link href="/catalogo" className="rounded-2xl bg-gray-900 py-4 text-center font-black text-white">
+          Catálogo e inventario
+        </Link>
+        <Link href="/corte" className="rounded-2xl bg-gray-900 py-4 text-center font-black text-white">
+          Corte de caja
+        </Link>
+      </nav>
+
       <div className="mt-auto flex flex-col gap-2 pt-4 text-center">
         {!esDemo && (
           <Link href="/crear" className="font-bold text-gray-500">

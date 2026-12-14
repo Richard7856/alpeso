@@ -27,6 +27,7 @@ import {
 } from "@/lib/almacenCuentas";
 import { formatearGramos, importeCentavos, textoAGramos } from "@/lib/cuenta";
 import { formatearCentavos } from "@/lib/dinero";
+import { avisoExistencia, formatearCantidad, sufijoUnidad, type ProductoVenta } from "@/lib/producto";
 import {
   COLORES,
   encabezadosTienda,
@@ -36,11 +37,7 @@ import {
   TIENDA_DEMO,
 } from "@/lib/tiendaActiva";
 
-interface Producto {
-  id: string;
-  nombre: string;
-  precio_kg_centavos: number;
-}
+type Producto = ProductoVenta;
 
 // Las cantidades que más se piden en un puesto: cubren la mayoría de los
 // renglones sin abrir el teclado.
@@ -54,6 +51,11 @@ const CANTIDADES_RAPIDAS = [
 ];
 
 const PILONES = [50, 100, 200];
+
+// Por pieza: cuántas se piden casi siempre, y el pilón es de una o dos piezas.
+const PIEZAS_RAPIDAS = [1, 2, 3, 4, 5, 6];
+const PILONES_PIEZA = [1, 2];
+const TECLAS_PIEZA = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
 
 const TECLAS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
 
@@ -166,6 +168,7 @@ export default function PantallaCuenta() {
       precioKgCentavos: producto.precio_kg_centavos,
       gramosCobrados: gramos,
       gramosEntregados: gramos,
+      unidad: producto.unidad ?? "kg",
     };
     cambiarCuenta(activa.id, (c) => ({ ...c, renglones: [...c.renglones, renglon] }));
     setError(null);
@@ -181,6 +184,7 @@ export default function PantallaCuenta() {
       precioKgCentavos: producto.precio_kg_centavos,
       gramosCobrados: gramos,
       gramosEntregados: gramos,
+      unidad: producto.unidad ?? "kg",
     }));
     cambiarCuenta(activa.id, (c) => ({ ...c, renglones: [...c.renglones, ...nuevos] }));
     setError(null);
@@ -343,7 +347,13 @@ export default function PantallaCuenta() {
   }
 
   const renglonEditado = hoja?.tipo === "editar" ? activa.renglones.find((r) => r.id === hoja.renglonId) : undefined;
-  const gramosTecleados = textoAGramos(pesoTexto);
+  // Por pieza se teclean piezas enteras (máx. 999) y se guardan en milésimas, como los gramos.
+  const esPieza = hoja?.tipo === "agregar" && hoja.producto.unidad === "pieza";
+  const gramosTecleados = esPieza
+    ? /^\d{1,3}$/.test(pesoTexto) && Number(pesoTexto) > 0
+      ? Number(pesoTexto) * 1000
+      : null
+    : textoAGramos(pesoTexto);
 
   return (
     <main className="mx-auto flex h-dvh w-full max-w-md flex-col">
@@ -351,11 +361,19 @@ export default function PantallaCuenta() {
         <Link href="/mi-tienda" className="truncate text-sm font-black">
           {tienda.nombre} ›
         </Link>
-        {tienda.id === TIENDA_DEMO && (
-          <Link href="/crear" className="shrink-0 rounded-full bg-white/20 px-3 py-0.5 text-xs font-bold">
-            ✨ Crea tu tienda
+        <nav className="flex shrink-0 items-center gap-1 text-xs font-bold">
+          <Link href="/catalogo" className="rounded-full bg-white/20 px-2.5 py-0.5">
+            Catálogo
           </Link>
-        )}
+          <Link href="/corte" className="rounded-full bg-white/20 px-2.5 py-0.5">
+            Corte
+          </Link>
+          {tienda.id === TIENDA_DEMO && (
+            <Link href="/crear" className="rounded-full bg-white px-2.5 py-0.5 text-gray-900">
+              ✨ Crea tu tienda
+            </Link>
+          )}
+        </nav>
       </div>
       <header className="flex items-center gap-2 border-b border-gray-200 p-2">
         <div className="flex flex-1 gap-2 overflow-x-auto">
@@ -418,11 +436,12 @@ export default function PantallaCuenta() {
                     <span className="flex flex-col">
                       <span className="text-lg font-bold">{r.nombre}</span>
                       <span className="text-sm text-gray-600">
-                        {formatearGramos(r.gramosCobrados)} × {formatearCentavos(r.precioKgCentavos)}/kg
+                        {formatearCantidad(r.gramosCobrados, r.unidad)} × {formatearCentavos(r.precioKgCentavos)}
+                        {sufijoUnidad(r.unidad)}
                       </span>
                       {pilon > 0 && (
                         <span className="mt-1 w-fit rounded-full bg-amber-100 px-2 py-0.5 text-sm font-bold text-amber-900">
-                          + {formatearGramos(pilon)} de pilón
+                          + {formatearCantidad(pilon, r.unidad)} de pilón
                         </span>
                       )}
                     </span>
@@ -488,19 +507,37 @@ export default function PantallaCuenta() {
           </div>
         )}
         <div className="grid grid-cols-3 gap-2">
-          {productos?.map((producto) => (
-            <button
-              key={producto.id}
-              onClick={() => {
-                setPesoTexto("");
-                setHoja({ tipo: "agregar", producto });
-              }}
-              className="flex h-16 flex-col items-center justify-center rounded-xl border border-gray-300 bg-white px-1 active:bg-green-100"
-            >
-              <span className="text-base leading-tight font-bold">{producto.nombre}</span>
-              <span className="text-sm text-gray-600 tabular-nums">{formatearCentavos(producto.precio_kg_centavos)}</span>
-            </button>
-          ))}
+          {productos?.map((producto) => {
+            const aviso = avisoExistencia(producto);
+            return (
+              <button
+                key={producto.id}
+                onClick={() => {
+                  setPesoTexto("");
+                  setHoja({ tipo: "agregar", producto });
+                }}
+                className={`relative flex h-16 flex-col items-center justify-center rounded-xl border bg-white px-1 active:bg-green-100 ${
+                  aviso === "agotado" ? "border-red-400" : aviso === "se_acaba" ? "border-amber-400" : "border-gray-300"
+                }`}
+              >
+                <span className="text-base leading-tight font-bold">{producto.nombre}</span>
+                <span className="text-sm text-gray-600 tabular-nums">
+                  {formatearCentavos(producto.precio_kg_centavos)}
+                  {producto.unidad === "pieza" && <span className="text-xs">/pz</span>}
+                </span>
+                {/* Avisa sin bloquear: si el vendedor tiene la mercancía, vende aunque el sistema diga 0. */}
+                {aviso && (
+                  <span
+                    className={`absolute -top-1.5 right-1 rounded-full px-1.5 text-[10px] font-black ${
+                      aviso === "agotado" ? "bg-red-600 text-white" : "bg-amber-400 text-amber-950"
+                    }`}
+                  >
+                    {aviso === "agotado" ? "Agotado" : "Se acaba"}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -546,9 +583,23 @@ export default function PantallaCuenta() {
               <>
                 <div className="flex items-baseline justify-between">
                   <h2 className="text-2xl font-black">{hoja.producto.nombre}</h2>
-                  <span className="text-lg text-gray-600">{formatearCentavos(hoja.producto.precio_kg_centavos)}/kg</span>
+                  <span className="text-lg text-gray-600">
+                    {formatearCentavos(hoja.producto.precio_kg_centavos)}
+                    {sufijoUnidad(hoja.producto.unidad)}
+                  </span>
                 </div>
-                {bascula.estado === "conectada" && (
+                {hoja.producto.existencia !== null && hoja.producto.existencia !== undefined && (
+                  <p
+                    className={`-mt-2 text-sm font-semibold ${
+                      avisoExistencia(hoja.producto) ? "text-red-700" : "text-gray-500"
+                    }`}
+                  >
+                    {hoja.producto.existencia > 0
+                      ? `Quedan ${formatearCantidad(hoja.producto.existencia, hoja.producto.unidad)}`
+                      : "Agotado según tu inventario"}
+                  </p>
+                )}
+                {bascula.estado === "conectada" && !esPieza && (
                   // El peso entra solo, pero se agrega con un toque: sin él se
                   // metería un renglón mientras la báscula todavía se mueve.
                   <button
@@ -573,7 +624,10 @@ export default function PantallaCuenta() {
                   </button>
                 )}
                 <div className="grid grid-cols-3 gap-2">
-                  {CANTIDADES_RAPIDAS.map((cantidad) => (
+                  {(esPieza
+                    ? PIEZAS_RAPIDAS.map((n) => ({ texto: `${n} pz`, gramos: n * 1000 }))
+                    : CANTIDADES_RAPIDAS
+                  ).map((cantidad) => (
                     <button
                       key={cantidad.gramos}
                       onClick={() => agregarRenglon(hoja.producto, cantidad.gramos)}
@@ -584,26 +638,36 @@ export default function PantallaCuenta() {
                   ))}
                 </div>
                 <p className="rounded-xl bg-gray-100 p-3 text-center text-3xl font-black tabular-nums">
-                  {pesoTexto === "" ? <span className="text-gray-400">Otro peso en kg</span> : `${pesoTexto} kg`}
+                  {pesoTexto === "" ? (
+                    <span className="text-gray-400">{esPieza ? "Otra cantidad de piezas" : "Otro peso en kg"}</span>
+                  ) : (
+                    `${pesoTexto} ${esPieza ? "pz" : "kg"}`
+                  )}
                 </p>
                 <div className="grid grid-cols-3 gap-2">
-                  {TECLAS.map((tecla) => (
-                    <button
-                      key={tecla}
-                      aria-label={tecla === "⌫" ? "Borrar" : tecla}
-                      onClick={() =>
-                        setPesoTexto((actual) => {
-                          if (tecla === "⌫") return actual.slice(0, -1);
-                          const siguiente = actual + tecla;
-                          // Solo se acepta lo que todavía puede ser un peso: 3 enteros y 3 decimales.
-                          return /^\d{0,3}(\.\d{0,3})?$/.test(siguiente) ? siguiente : actual;
-                        })
-                      }
-                      className="rounded-xl border border-gray-300 py-3 text-2xl font-bold active:bg-gray-200"
-                    >
-                      {tecla}
-                    </button>
-                  ))}
+                  {(esPieza ? TECLAS_PIEZA : TECLAS).map((tecla, i) =>
+                    tecla === "" ? (
+                      <span key={`vacia-${i}`} />
+                    ) : (
+                      <button
+                        key={tecla}
+                        aria-label={tecla === "⌫" ? "Borrar" : tecla}
+                        onClick={() =>
+                          setPesoTexto((actual) => {
+                            if (tecla === "⌫") return actual.slice(0, -1);
+                            const siguiente = actual + tecla;
+                            // Solo se acepta lo que todavía puede ser una cantidad:
+                            // peso con 3 enteros y 3 decimales, o hasta 999 piezas enteras.
+                            const patron = esPieza ? /^\d{0,3}$/ : /^\d{0,3}(\.\d{0,3})?$/;
+                            return patron.test(siguiente) ? siguiente : actual;
+                          })
+                        }
+                        className="rounded-xl border border-gray-300 py-3 text-2xl font-bold active:bg-gray-200"
+                      >
+                        {tecla}
+                      </button>
+                    ),
+                  )}
                 </div>
                 <button
                   onClick={() => gramosTecleados !== null && agregarRenglon(hoja.producto, gramosTecleados)}
@@ -612,7 +676,7 @@ export default function PantallaCuenta() {
                 >
                   {gramosTecleados === null
                     ? "Agregar"
-                    : `Agregar ${formatearGramos(gramosTecleados)} · ${formatearCentavos(
+                    : `Agregar ${formatearCantidad(gramosTecleados, hoja.producto.unidad)} · ${formatearCentavos(
                         importeCentavos(gramosTecleados, hoja.producto.precio_kg_centavos),
                       )}`}
                 </button>
@@ -625,16 +689,23 @@ export default function PantallaCuenta() {
                 <dl className="grid grid-cols-2 gap-2 text-center">
                   <div className="rounded-xl bg-gray-100 p-3">
                     <dt className="text-sm font-semibold text-gray-600">Cobras</dt>
-                    <dd className="text-2xl font-black">{formatearGramos(renglonEditado.gramosCobrados)}</dd>
+                    <dd className="text-2xl font-black">{formatearCantidad(renglonEditado.gramosCobrados, renglonEditado.unidad)}</dd>
                     <dd className="text-gray-600 tabular-nums">
                       {formatearCentavos(importeCentavos(renglonEditado.gramosCobrados, renglonEditado.precioKgCentavos))}
                     </dd>
                   </div>
                   <div className="rounded-xl bg-amber-100 p-3">
                     <dt className="text-sm font-semibold text-amber-900">Entregas</dt>
-                    <dd className="text-2xl font-black">{formatearGramos(renglonEditado.gramosEntregados)}</dd>
+                    <dd className="text-2xl font-black">
+                      {formatearCantidad(renglonEditado.gramosEntregados, renglonEditado.unidad)}
+                    </dd>
                     <dd className="text-amber-900 tabular-nums">
-                      pilón {formatearGramos(renglonEditado.gramosEntregados - renglonEditado.gramosCobrados)} ·{" "}
+                      pilón{" "}
+                      {formatearCantidad(
+                        renglonEditado.gramosEntregados - renglonEditado.gramosCobrados,
+                        renglonEditado.unidad,
+                      )}{" "}
+                      ·{" "}
                       {formatearCentavos(
                         importeCentavos(
                           renglonEditado.gramosEntregados - renglonEditado.gramosCobrados,
@@ -646,7 +717,7 @@ export default function PantallaCuenta() {
                 </dl>
                 <p className="text-sm font-semibold text-gray-600">Pilón (se entrega, no se cobra)</p>
                 <div className="grid grid-cols-4 gap-2">
-                  {PILONES.map((gramos) => (
+                  {(renglonEditado.unidad === "pieza" ? PILONES_PIEZA.map((n) => n * 1000) : PILONES).map((gramos) => (
                     <button
                       key={gramos}
                       onClick={() =>
@@ -657,7 +728,7 @@ export default function PantallaCuenta() {
                       }
                       className="rounded-xl bg-amber-500 py-4 text-lg font-black text-white"
                     >
-                      +{gramos} g
+                      +{formatearCantidad(gramos, renglonEditado.unidad)}
                     </button>
                   ))}
                   <button

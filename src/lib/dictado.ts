@@ -82,6 +82,8 @@ function clasificar(palabra: string): Ficha {
 interface Cantidad {
   // null = número suelto sin unidad pegado al producto: son piezas, no peso.
   gramos: number | null;
+  // El número suelto de "tres limones": sirve si el producto se vende por pieza.
+  piezas?: number;
   inicio: number;
   fin: number;
 }
@@ -115,6 +117,7 @@ function leerCantidades(palabras: string[]): Cantidad[] {
     const inicio = i;
     const actual = f[i];
     let gramos: number | null | undefined;
+    let piezas: number | undefined;
 
     if (actual.t === "num") {
       const sig = f[i + 1];
@@ -135,7 +138,10 @@ function leerCantidades(palabras: string[]): Cantidad[] {
         if (sobra > 0 || !actual.entero) gramos = actual.mil + sobra; // "dos y medio", "1.5": kilos
         else if (unidades >= 50) gramos = unidades; // "250 de queso": nadie pide 250 kilos
         else if (f[i]?.t === "de") gramos = actual.mil; // "dos de jitomate": kilos
-        else gramos = null; // "tres limones": piezas
+        else {
+          gramos = null; // "tres limones": piezas
+          piezas = unidades;
+        }
       }
     } else if (actual.t === "frac") {
       i += 1;
@@ -154,10 +160,19 @@ function leerCantidades(palabras: string[]): Cantidad[] {
 
     if (gramos !== undefined) {
       const valido = gramos === null || (gramos > 0 && gramos <= GRAMOS_MAXIMOS);
-      cantidades.push({ gramos: valido ? gramos : null, inicio, fin: i });
+      cantidades.push({ gramos: valido ? gramos : null, piezas, inicio, fin: i });
     }
   }
   return cantidades;
+}
+
+// Propósito: cantidad de un producto por pieza, en milésimas (3 pz = 3000).
+// "tres aguacates" trae piezas; "dos de aguacate" trae 2000 "gramos" que aquí
+// son 2 piezas. Medio o un cuarto no son piezas: se deja para capturar a mano.
+function enPiezas(c: Cantidad | undefined): number | null {
+  if (c?.piezas !== undefined) return c.piezas * 1000;
+  if (c?.gramos && c.gramos % 1000 === 0 && c.gramos <= 100_000) return c.gramos;
+  return null;
 }
 
 // Propósito: comparar una palabra dicha con una del catálogo aceptando el plural
@@ -168,7 +183,10 @@ function mismaPalabra(dicha: string, catalogo: string): boolean {
 
 // Propósito: convertir lo dictado en renglones. Cada producto mencionado toma
 // la cantidad dicha justo antes ("<cantidad> de <producto>", como se pide en un puesto).
-export function interpretarDictado<P extends { nombre: string }>(texto: string, productos: P[]): RenglonDictado<P>[] {
+export function interpretarDictado<P extends { nombre: string; unidad?: string }>(
+  texto: string,
+  productos: P[],
+): RenglonDictado<P>[] {
   const palabras = normalizar(texto);
 
   // Formas de nombrar cada producto: el nombre completo y, si no se confunde
@@ -200,7 +218,7 @@ export function interpretarDictado<P extends { nombre: string }>(texto: string, 
       renglones.push({
         frase: [...previas.slice(desde), ...dicho].join(" "),
         producto,
-        gramos: propia?.gramos ?? null,
+        gramos: producto.unidad === "pieza" ? enPiezas(propia) : (propia?.gramos ?? null),
       });
     }
     previas = [];

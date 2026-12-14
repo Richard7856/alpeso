@@ -7,10 +7,17 @@ import { esUuid } from "./respuesta";
 import { TIENDA_DEMO } from "./tiendas";
 import type { BaseDeDatos, Cobro } from "./tipos";
 
+export type Unidad = "kg" | "pieza";
+
 export interface Producto {
   id: string;
   nombre: string;
+  // Precio por kg, o por pieza si unidad = "pieza".
   precio_kg_centavos: number;
+  unidad: Unidad;
+  // En milésimas de la unidad (gramos o milésimas de pieza); null = sin inventario.
+  existencia: number | null;
+  minimo: number | null;
 }
 
 export interface RenglonEntrada {
@@ -24,11 +31,15 @@ export interface ResumenVentas {
   total_centavos: number;
   efectivo_centavos: number;
   codi_centavos: number;
+  // Solo productos por kg; las piezas van aparte (sumarlas no tendría sentido).
   gramos_cobrados: number;
   pilon_gramos: number;
+  piezas_cobradas: number;
+  pilon_piezas: number;
   pilon_valor_centavos: number;
   por_producto: Array<{
     nombre: string;
+    unidad: Unidad;
     gramos_cobrados: number;
     pilon_gramos: number;
     importe_centavos: number;
@@ -97,6 +108,7 @@ function armarConcepto(etiqueta: unknown): string {
 const MENSAJES: Record<string, string> = {
   sin_renglones: "La cuenta no tiene productos.",
   producto_desconocido: "Un producto de la cuenta ya no está en la lista. Recarga la página.",
+  pieza_fraccionada: "Un producto por pieza tiene una cantidad que no es pieza entera.",
   renglon_sin_importe: "Hay un renglón tan pequeño que su importe es $0.00.",
   excede_limite: MENSAJE_LIMITE,
   total_invalido: "El total de la cuenta es demasiado grande.",

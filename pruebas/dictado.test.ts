@@ -71,3 +71,18 @@ describe("interpretarDictado", () => {
     expect(leer("500 kilos de papa")).toEqual(["Papa:sin peso"]);
   });
 });
+
+describe("dictado de productos por pieza", () => {
+  const catalogo = [
+    { nombre: "Aguacate", unidad: "pieza" },
+    { nombre: "Jitomate", unidad: "kg" },
+  ];
+  it("'tres aguacates' son 3 piezas y medio kilo de aguacate no se adivina", () => {
+    const r = interpretarDictado("tres aguacates y dos kilos de jitomate", catalogo);
+    expect(r.map((x) => [x.producto?.nombre, x.gramos])).toEqual([
+      ["Aguacate", 3000],
+      ["Jitomate", 2000],
+    ]);
+    expect(interpretarDictado("medio de aguacate", catalogo)[0].gramos).toBeNull();
+  });
+});

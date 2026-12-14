@@ -229,8 +229,8 @@ describe("ventas de hoy", () => {
       pilon_valor_centavos: 560 + 175,
     });
     expect(resumen.por_producto).toEqual([
-      { nombre: "Jitomate", gramos_cobrados: 1000, pilon_gramos: 200, importe_centavos: 2800, pilon_valor_centavos: 560 },
-      { nombre: "Limón", gramos_cobrados: 500, pilon_gramos: 50, importe_centavos: 1750, pilon_valor_centavos: 175 },
+      { nombre: "Jitomate", unidad: "kg", gramos_cobrados: 1000, pilon_gramos: 200, importe_centavos: 2800, pilon_valor_centavos: 560 },
+      { nombre: "Limón", unidad: "kg", gramos_cobrados: 500, pilon_gramos: 50, importe_centavos: 1750, pilon_valor_centavos: 175 },
     ]);
   });
 

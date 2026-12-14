@@ -16,8 +16,11 @@ export interface RenglonLocal {
   nombre: string;
   // Precio con el que se muestra el total en pantalla. El que se cobra lo pone el servidor.
   precioKgCentavos: number;
+  // Milésimas de la unidad: gramos si es por kg, milésimas de pieza si es por pieza.
   gramosCobrados: number;
   gramosEntregados: number;
+  // Falta en cuentas guardadas antes de la venta por pieza: se leen como kg.
+  unidad?: "kg" | "pieza";
 }
 
 export interface CuentaLocal {

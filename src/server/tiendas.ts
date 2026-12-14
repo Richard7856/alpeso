@@ -41,7 +41,7 @@ export interface ProductoNuevo {
   precio_kg_centavos: number;
 }
 
-type Resultado<T> = ({ ok: true } & T) | { ok: false; status: number; mensaje: string };
+export type Resultado<T> = ({ ok: true } & T) | { ok: false; status: number; mensaje: string };
 
 /** Propósito: huella de la llave del dueño; la base solo guarda esto, nunca la llave. */
 export function huellaLlave(llave: string): string {

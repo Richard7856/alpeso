@@ -8,15 +8,12 @@
 // es más rápido que volver a dictar todo.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatearGramos, importeCentavos } from "@/lib/cuenta";
+import { importeCentavos } from "@/lib/cuenta";
 import { interpretarDictado } from "@/lib/dictado";
 import { formatearCentavos } from "@/lib/dinero";
+import { formatearCantidad, sufijoUnidad, type ProductoVenta } from "@/lib/producto";
 
-interface Producto {
-  id: string;
-  nombre: string;
-  precio_kg_centavos: number;
-}
+type Producto = ProductoVenta;
 
 // Lo mínimo del reconocedor de voz del navegador. TypeScript no trae estos
 // tipos y Chrome lo publica con el prefijo "webkit".
@@ -182,7 +179,8 @@ export default function HojaDictado({ productos, alAgregar, alCerrar }: Props) {
                 <span className="flex flex-col">
                   <span className="text-lg font-bold">{producto.nombre}</span>
                   <span className="text-sm">
-                    {formatearGramos(gramos)} × {formatearCentavos(producto.precio_kg_centavos)}/kg
+                    {formatearCantidad(gramos, producto.unidad)} × {formatearCentavos(producto.precio_kg_centavos)}
+                    {sufijoUnidad(producto.unidad)}
                   </span>
                 </span>
                 <span className="text-xl font-black tabular-nums">
