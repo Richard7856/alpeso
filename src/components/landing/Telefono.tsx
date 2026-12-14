@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 // Pantallas de la historia, dibujadas con código y no con capturas: así no se
 // desactualizan cuando cambia la app y pesan casi nada en un celular con datos.
 
-export const TOTAL_ESCENAS = 6;
+export const TOTAL_ESCENAS = 10;
 
 const PRODUCTOS = [
   ["🍅", "Jitomate", "$28"],
@@ -255,7 +255,185 @@ function PantallaVentas({ activo }: { activo: boolean }) {
   );
 }
 
-const PANTALLAS = [PantallaProductos, PantallaCuentas, PantallaPilon, PantallaQR, PantallaPagado, PantallaVentas];
+/** Propósito: avanza una pantalla por etapas (mensaje, respuesta, tarjeta…) mientras está activa; vuelve a 0 al salir. */
+function useEtapa(activo: boolean, tiempos: number[]) {
+  const [etapa, setEtapa] = useState(0);
+  const clave = tiempos.join(",");
+  useEffect(() => {
+    // Todo con temporizadores (también el reinicio) para no cambiar estado dentro del efecto mismo.
+    const relojes = [setTimeout(() => setEtapa(0), 0)];
+    if (activo) clave.split(",").forEach((t, i) => relojes.push(setTimeout(() => setEtapa(i + 1), Number(t))));
+    return () => relojes.forEach(clearTimeout);
+  }, [activo, clave]);
+  return etapa;
+}
+
+/** Propósito: burbuja de chat que aparece con la misma animación en todas las pantallas. */
+function Burbuja({ de, children, visible }: { de: "yo" | "otro"; children: React.ReactNode; visible: boolean }) {
+  if (!visible) return null;
+  return (
+    <div
+      className={`aparecer max-w-[85%] rounded-2xl px-3 py-2 text-[11px] leading-snug ${
+        de === "yo" ? "self-end bg-emerald-600 text-white" : "self-start bg-gray-100 text-gray-900"
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Propósito: puntos de "escribiendo" mientras el agente piensa. */
+function Pensando({ visible }: { visible: boolean }) {
+  if (!visible) return null;
+  return (
+    <div className="flex gap-1 self-start rounded-2xl bg-gray-100 px-3 py-3">
+      {[0, 1, 2].map((i) => (
+        <span key={i} className="latido h-1.5 w-1.5 rounded-full bg-gray-400" style={{ animationDelay: `${i * 200}ms` }} />
+      ))}
+    </div>
+  );
+}
+
+/** Propósito: pantalla 7, el vendedor le pregunta al asistente por voz y le llegan datos reales y una propuesta. */
+function PantallaAsistente({ activo }: { activo: boolean }) {
+  const etapa = useEtapa(activo, [500, 1400, 2700, 4300]);
+  return (
+    <div className="flex h-full flex-col bg-white">
+      <div className="bg-emerald-600 px-4 py-3 text-white">
+        <div className="text-[10px] font-bold opacity-80">Frutas Lupita</div>
+        <div className="text-base font-black">✨ Pregúntale a AlPeso</div>
+      </div>
+      <div className="flex flex-1 flex-col gap-2 p-3">
+        <Burbuja de="yo" visible={etapa >= 1}>🎤 ¿Cuánto vendí hoy y cuánto pilón regalé?</Burbuja>
+        <Pensando visible={etapa === 2} />
+        <Burbuja de="otro" visible={etapa >= 3}>
+          Llevas $2,184.00 en 38 ventas. Regalaste 3.4 kg de pilón: $95.20. Ojo: al aguacate le quedan 6 kg.
+        </Burbuja>
+        {etapa >= 4 && (
+          <div className="aparecer self-start rounded-2xl border-2 border-gray-900 p-3 text-[11px]">
+            <div className="font-black">Llegaron 20 kg de Aguacate</div>
+            <div className="mt-2 flex gap-2">
+              <span className="rounded-lg bg-emerald-600 px-3 py-1 font-black text-white">Confirmar</span>
+              <span className="px-2 py-1 font-bold text-gray-500">No</span>
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="m-3 rounded-2xl bg-emerald-600 py-3 text-center text-sm font-black text-white">
+        <span className={etapa === 0 || etapa === 1 ? "latido" : ""}>🎤 Hablar</span>
+      </div>
+    </div>
+  );
+}
+
+/** Propósito: pantalla 8, el cliente pide hablando en el link de la tienda y el agente arma su carrito. */
+function PantallaTiendaEnLinea({ activo }: { activo: boolean }) {
+  const etapa = useEtapa(activo, [500, 1500, 2700, 3500, 4300]);
+  return (
+    <div className="flex h-full flex-col bg-white">
+      <div className="bg-orange-500 px-4 py-3 text-white">
+        <div className="text-[10px] font-bold opacity-80">Pide en línea</div>
+        <div className="text-base font-black">Frutas Lupita</div>
+      </div>
+      <div className="flex flex-col gap-2 p-3">
+        <Burbuja de="yo" visible={etapa >= 1}>🎤 Dos kilos de jitomate y tres aguacates</Burbuja>
+        <Pensando visible={etapa === 2} />
+        <Burbuja de="otro" visible={etapa >= 3}>¡Listo, marchante! 2 kg de jitomate y 3 aguacates. Van $101.00.</Burbuja>
+      </div>
+      <div className="mt-auto px-3 pb-3 text-[11px]">
+        {etapa >= 4 && (
+          <div className="aparecer space-y-1">
+            <div className="flex justify-between rounded-xl bg-gray-100 px-3 py-2"><span className="font-bold">Jitomate · 2 kg</span><span>$56.00</span></div>
+            <div className="flex justify-between rounded-xl bg-gray-100 px-3 py-2"><span className="font-bold">Aguacate · 3 pz</span><span>$45.00</span></div>
+          </div>
+        )}
+        <div
+          className={`mt-2 rounded-2xl py-3 text-center text-xs font-black text-white transition-all duration-300 ${
+            etapa >= 5 ? "scale-95 bg-orange-600" : "bg-orange-500"
+          } ${etapa >= 4 ? "opacity-100" : "opacity-30"}`}
+        >
+          Pedir y pagar con CoDi · $101.00
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Propósito: pantalla 9, el pedido aparece solo en el celular del vendedor, ya pagado. */
+function PantallaPedidos({ activo }: { activo: boolean }) {
+  const etapa = useEtapa(activo, [700, 2600]);
+  return (
+    <div className="relative flex h-full flex-col bg-white p-3">
+      <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Pedidos en línea</div>
+      {etapa >= 1 ? (
+        <div className="aparecer mt-3 rounded-2xl border-2 border-gray-900 p-3 text-[11px]">
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="text-2xl font-black">#482</div>
+              <div className="font-bold">Mary · 10:42 a.m.</div>
+            </div>
+            <span className="rounded-full bg-green-600 px-2 py-1 text-[9px] font-black text-white">Pagado con CoDi</span>
+          </div>
+          <div className="mt-2 flex justify-between border-b border-gray-100 py-1"><span><b>2 kg</b> Jitomate</span><span>$56.00</span></div>
+          <div className="flex justify-between border-b border-gray-100 py-1"><span><b>3 pz</b> Aguacate</span><span>$45.00</span></div>
+          <div className="mt-1 text-right text-base font-black">$101.00</div>
+          <div className={`mt-2 rounded-xl py-2 text-center font-black text-white transition-colors ${etapa >= 2 ? "bg-gray-400" : "bg-emerald-600"}`}>
+            {etapa >= 2 ? "✓ Entregado" : "Entregado"}
+          </div>
+        </div>
+      ) : (
+        <p className="mt-6 text-center text-xs text-gray-400">Esperando pedidos…</p>
+      )}
+      {etapa === 1 && (
+        <div className="aparecer absolute inset-x-3 bottom-3 rounded-2xl bg-gray-900 px-3 py-2 text-[11px] font-bold text-white">
+          🛒 Nuevo pedido de Mary · $101.00
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Propósito: pantalla 10, el ticket de la cuenta de Cliente 1 (la del QR) por WhatsApp, con el pilón como regalo. */
+function PantallaTicket({ activo }: { activo: boolean }) {
+  const etapa = useEtapa(activo, [600]);
+  return (
+    <div className="flex h-full flex-col bg-[#efe7dd]">
+      <div className="bg-[#075e54] px-4 py-3 text-white">
+        <div className="text-sm font-black">Doña Rosa</div>
+        <div className="text-[10px] opacity-80">en línea</div>
+      </div>
+      <div className="flex-1 p-3">
+        {etapa >= 1 && (
+          <div className="aparecer ml-auto max-w-[92%] rounded-xl rounded-tr-none bg-[#dcf8c6] p-3 text-[11px] leading-relaxed text-gray-900 shadow-sm">
+            <b>Frutas Lupita</b>
+            <div className="text-gray-500">13 dic, 10:31 a.m.</div>
+            <div className="mt-2">Jitomate 2 kg × $28.00/kg = $56.00</div>
+            <div className="text-emerald-700">   + pilón 200 g de regalo 🎁</div>
+            <div>Cebolla 1.5 kg × $25.00/kg = $37.50</div>
+            <div>Limón 0.5 kg × $40.00/kg = $20.00</div>
+            <div className="mt-2"><b>Total: $113.50</b></div>
+            <div>Pagado con CoDi</div>
+            <div className="mt-2">¡Gracias por su compra! — AlPeso</div>
+            <div className="text-right text-[9px] text-gray-500">10:31 ✓✓</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const PANTALLAS = [
+  PantallaProductos,
+  PantallaCuentas,
+  PantallaPilon,
+  PantallaQR,
+  PantallaPagado,
+  PantallaVentas,
+  PantallaAsistente,
+  PantallaTiendaEnLinea,
+  PantallaPedidos,
+  PantallaTicket,
+];
 
 /** Propósito: el celular que cuenta la historia; cambia de pantalla con un fundido según la escena. */
 export default function Telefono({ escena }: { escena: number }) {
@@ -267,7 +445,8 @@ export default function Telefono({ escena }: { escena: number }) {
       }`}
     >
       <div className="absolute left-1/2 top-2 z-20 h-5 w-20 -translate-x-1/2 rounded-full bg-gray-950" />
-      <div className="relative h-full w-full overflow-hidden rounded-[2rem] bg-white">
+      {/* text-gray-900: la página es oscura y el texto sin color propio saldría blanco sobre blanco. */}
+      <div className="relative h-full w-full overflow-hidden rounded-[2rem] bg-white text-gray-900">
         {PANTALLAS.map((Pantalla, i) => (
           <div
             key={i}

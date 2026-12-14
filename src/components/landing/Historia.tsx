@@ -39,6 +39,26 @@ const ESCENAS = [
     titulo: "Al final sabes cuánto regalaste.",
     texto: "Lo vendido y el pilón del día, en kilos y en pesos. Lo que antes era a ojo ahora es un número.",
   },
+  {
+    etiqueta: "Asistente",
+    titulo: "Pregúntale a tu tienda, en voz alta.",
+    texto: "“¿Cuánto vendí? ¿Qué se está acabando?” Responde con tus datos reales. Si le dices “llegaron 20 kilos de aguacate”, te lo deja listo y tú confirmas: nada se guarda sin tu toque.",
+  },
+  {
+    etiqueta: "Tienda en línea",
+    titulo: "Tus clientes piden hablando.",
+    texto: "Compartes un link. El cliente dice lo que quiere y un agente arma su pedido con tu catálogo y tus precios. Paga con CoDi o al recoger.",
+  },
+  {
+    etiqueta: "Pedidos",
+    titulo: "El pedido te llega solo, ya pagado.",
+    texto: "Aparece en tu celular con su número, lo que lleva y si ya pagó. Los que pagan al recoger pasan a la caja con un toque.",
+  },
+  {
+    etiqueta: "Ticket por WhatsApp",
+    titulo: "El ticket, al WhatsApp del cliente.",
+    texto: "Con lo que pagó y el pilón que le regalaste, para que se note el detalle. Y si hay que devolver, la devolución queda anotada y se descuenta del corte de caja.",
+  },
 ];
 
 const FRASE =
@@ -128,7 +148,8 @@ function Portada() {
           </h1>
           <p className="entrar mt-6 max-w-xl text-lg text-gray-300 sm:text-xl" style={{ animationDelay: "600ms" }}>
             La cuenta rápida para tianguis y recauderías: varios clientes a la vez, el pilón bajo control y el cobro
-            con CoDi. El aviso llega sin sonido, para mercados ruidosos y vendedores sordos.
+            con CoDi. El aviso llega sin sonido. Y con IA: un asistente que te responde por voz y una tienda en línea
+            donde tus clientes piden hablando.
           </p>
           <div className="entrar mt-10 flex flex-wrap gap-4" style={{ animationDelay: "800ms" }}>
             <Link
@@ -137,9 +158,9 @@ function Portada() {
             >
               Abrir la app
             </Link>
-            <a href="#historia" className="rounded-2xl border border-white/20 px-8 py-4 text-lg font-bold text-white transition hover:bg-white/10">
-              Ver cómo funciona ↓
-            </a>
+            <Link href="/demo" className="rounded-2xl border border-white/20 px-8 py-4 text-lg font-bold text-white transition hover:bg-white/10">
+              ▶ Ver la demo (90 s)
+            </Link>
           </div>
           <p className="entrar mt-4 text-sm text-gray-500" style={{ animationDelay: "900ms" }}>
             Es un link. Se abre en el navegador, no hay nada que instalar.
@@ -269,6 +290,10 @@ function Cierre() {
   const puntos = [
     ["⚖️", "Báscula Bluetooth", "El peso entra solo. Chrome en Android o computadora."],
     ["🎙️", "Dictado", "“Dos kilos de jitomate, kilo y medio de cebolla”. Se confirma antes de cobrar."],
+    ["📦", "Inventario", "Por kilo o por pieza. Baja solo al cobrar y avisa cuando algo se acaba."],
+    ["🧾", "Corte de caja", "Fondo, efectivo contado y diferencia. CoDi y efectivo por separado."],
+    ["↩️", "Devoluciones", "Se anotan, regresa la mercancía al inventario y se restan del corte."],
+    ["🏪", "Crea tu tienda", "Cada puesto con su catálogo, su color y su CLABE para recibir CoDi."],
     ["🔒", "Pago confirmado por el servidor", "Firma del aviso verificada y sin cobros dobles."],
     ["📱", "Sin instalar", "Un link en el navegador del celular que ya tienes."],
   ];
@@ -288,13 +313,20 @@ function Cierre() {
         <div className="relative mt-24 text-center">
           <div className="brillo absolute left-1/2 top-1/2 -z-10 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-500/30 blur-3xl" />
           <h2 className="text-5xl font-black tracking-tight sm:text-7xl">Pruébalo ahora.</h2>
-          <p className="mx-auto mt-4 max-w-xl text-lg text-gray-300">Arma una cuenta, ponle pilón y genera el cobro.</p>
-          <Link
-            href="/"
-            className="mt-10 inline-block rounded-2xl bg-emerald-500 px-10 py-5 text-xl font-black text-gray-950 shadow-lg shadow-emerald-500/30 transition active:scale-95 hover:bg-emerald-400"
-          >
-            Abrir AlPeso
-          </Link>
+          <p className="mx-auto mt-4 max-w-xl text-lg text-gray-300">
+            Mira la demo completa en 90 segundos o abre la app con la tienda de ejemplo.
+          </p>
+          <div className="mt-10 flex flex-wrap justify-center gap-4">
+            <Link
+              href="/demo"
+              className="inline-block rounded-2xl bg-emerald-500 px-10 py-5 text-xl font-black text-gray-950 shadow-lg shadow-emerald-500/30 transition active:scale-95 hover:bg-emerald-400"
+            >
+              ▶ Ver la demo
+            </Link>
+            <Link href="/" className="inline-block rounded-2xl border border-white/20 px-10 py-5 text-xl font-black text-white transition hover:bg-white/10">
+              Abrir AlPeso
+            </Link>
+          </div>
         </div>
 
         <div className="mt-24 border-t border-white/10 pt-8 text-sm text-gray-500">
@@ -302,7 +334,10 @@ function Cierre() {
           <ul className="mt-2 space-y-1">
             <li>La vibración y la báscula funcionan en Chrome para Android. En iPhone el aviso es solo visual.</li>
             <li>El dictado usa el reconocimiento de voz del navegador y siempre se confirma en pantalla.</li>
-            <li>Las pantallas de esta página son ilustrativas; los precios y cifras son de ejemplo.</li>
+            <li>El asistente y el agente de la tienda usan IA (Claude). Los cambios al catálogo los confirma el vendedor y el total del pedido lo calcula el servidor, no la IA.</li>
+            <li>Pey no tiene reembolsos: las devoluciones se entregan en efectivo y se restan del corte.</li>
+            <li>Pagar con QR desde el mismo celular del cliente es incómodo; por eso existe “pagar al recoger”. Mandar el cobro directo al celular (CoDi push) es el siguiente paso.</li>
+            <li>Las pantallas de esta página y la demo son ilustrativas; los precios y cifras son de ejemplo.</li>
           </ul>
           <p className="mt-6">AlPeso · Hackatón México 2026 · Cobro CoDi mediante la API de Pey.</p>
         </div>
