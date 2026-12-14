@@ -150,7 +150,8 @@ function useEscenaVisible(cantidad: number) {
           if (e.isIntersecting) setActiva(Number((e.target as HTMLElement).dataset.escena));
         }
       },
-      // Franja angosta abajo del centro: en celular el texto pasa debajo del teléfono fijo.
+      // Franja angosta abajo del teléfono fijo (que en celular ocupa el 56% de arriba):
+      // la escena cambia cuando su texto entra a la zona donde se puede leer.
       { rootMargin: "-60% 0px -30% 0px" },
     );
     refs.current.slice(0, cantidad).forEach((el) => el && observador.observe(el));
@@ -165,11 +166,11 @@ function Portada() {
   return (
     <section className="relative isolate overflow-hidden bg-gray-950 text-white">
       <div className="brillo absolute -top-40 left-1/2 -z-10 h-[40rem] w-[40rem] -translate-x-1/2 rounded-full bg-emerald-500/30 blur-3xl" />
-      <div className="absolute inset-0 -z-10 opacity-[0.07] [background-image:linear-gradient(white_1px,transparent_1px),linear-gradient(90deg,white_1px,transparent_1px)] [background-size:48px_48px]" />
       <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 pt-16 pb-24 lg:grid-cols-[1.2fr_1fr] lg:pt-24">
         <div>
-          <p className="entrar inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-sm font-bold text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 latido" /> AlPeso · cobro por peso con CoDi
+          <p className="entrar flex flex-col">
+            <span className="text-2xl font-black tracking-tight text-white">AlPeso</span>
+            <span className="text-base font-semibold text-gray-400">Cobro por peso con CoDi, sin comisión</span>
           </p>
           <h1 className="mt-6 text-5xl font-black leading-[0.95] tracking-tight sm:text-7xl">
             <span className="entrar block" style={{ animationDelay: "100ms" }}>Pesa.</span>
@@ -242,8 +243,10 @@ function Recorrido() {
   return (
     <section id="historia" className="relative bg-gradient-to-b from-gray-950 via-gray-900 to-gray-950 text-white">
       <div className="mx-auto grid max-w-6xl gap-x-16 px-6 lg:grid-cols-2">
-        <div className="sticky top-0 z-10 flex h-[62vh] items-center justify-center lg:order-2 lg:h-screen">
-          <div className="origin-center scale-[0.72] sm:scale-90 lg:scale-100">
+        {/* En celular el teléfono ocupa la parte de arriba con fondo sólido y el texto
+            pasa por debajo de él: así nunca se enciman y no se pierde lo que muestra la animación. */}
+        <div className="sticky top-0 z-20 -mx-6 flex h-[56vh] items-center justify-center bg-gray-950 px-6 shadow-[0_24px_24px_-8px_rgb(3,7,18)] lg:order-2 lg:mx-0 lg:h-screen lg:bg-transparent lg:px-0 lg:shadow-none">
+          <div className="origin-center scale-[0.66] sm:scale-90 lg:scale-100">
             <Telefono escena={activa} />
           </div>
           <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5 lg:bottom-10">
@@ -252,7 +255,7 @@ function Recorrido() {
             ))}
           </div>
         </div>
-        <div className="relative z-20 lg:order-1">
+        <div className="relative z-0 pb-[30vh] lg:order-1 lg:pb-0">
           {ESCENAS.map((e, i) => (
             <article
               key={e.etiqueta}
@@ -260,17 +263,17 @@ function Recorrido() {
                 refs.current[i] = el;
               }}
               data-escena={i}
-              className="flex min-h-[75vh] items-end pb-16 lg:min-h-screen lg:items-center lg:pb-0"
+              className="flex min-h-[46vh] items-start pt-8 lg:min-h-screen lg:items-center lg:pt-0"
             >
               <div
-                className={`rounded-3xl border border-white/10 bg-gray-950/85 p-6 backdrop-blur transition-all duration-500 lg:border-0 lg:bg-transparent lg:p-0 ${
+                className={`transition-all duration-500 ${
                   i === activa ? "opacity-100 translate-y-0" : "opacity-40 translate-y-4"
                 }`}
               >
                 <p className={`text-sm font-black uppercase tracking-[0.2em] ${e.etiqueta.startsWith("Próximamente") ? "text-sky-300" : "text-emerald-400"}`}>
                   {String(i + 1).padStart(2, "0")} · {e.etiqueta}
                 </p>
-                <h2 className="mt-3 text-3xl font-black leading-tight tracking-tight sm:text-5xl">{e.titulo}</h2>
+                <h2 className="mt-3 text-2xl font-black leading-tight tracking-tight sm:text-5xl">{e.titulo}</h2>
                 <p className="mt-4 max-w-lg text-lg text-gray-300">{e.texto}</p>
               </div>
             </article>
