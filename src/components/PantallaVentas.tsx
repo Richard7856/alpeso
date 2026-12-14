@@ -3,9 +3,10 @@
 // Ventas de hoy (M3): cuánto se vendió y cuánto pilón se regaló, en kilos y en pesos.
 // Todo viene calculado del servidor; aquí solo se muestra.
 
-import { encabezadosTienda, leerTienda } from "@/lib/tiendaActiva";
+import { encabezadosTienda, leerTienda, leerTiendaServidor, suscribirTienda } from "@/lib/tiendaActiva";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import ListaVentas from "@/components/tienda/ListaVentas";
 import { formatearGramos } from "@/lib/cuenta";
 import { formatearCentavos } from "@/lib/dinero";
 import { formatearCantidad, type Unidad } from "@/lib/producto";
@@ -15,6 +16,8 @@ interface Resumen {
   total_centavos: number;
   efectivo_centavos: number;
   codi_centavos: number;
+  // Devoluciones hechas hoy (salieron en efectivo). Falta en respuestas viejas.
+  devoluciones_centavos?: number;
   gramos_cobrados: number;
   pilon_gramos: number;
   // Piezas aparte: sumarlas con gramos no tendría sentido. Faltan en respuestas viejas.
@@ -41,11 +44,11 @@ export default function PantallaVentas() {
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [vuelta, setVuelta] = useState(0);
+  const tienda = useSyncExternalStore(suscribirTienda, leerTienda, leerTiendaServidor);
 
   // Pide el resumen al entrar y cada vez que se toca "Actualizar".
   useEffect(() => {
     let vigente = true;
-    const tienda = leerTienda();
     fetch(`/api/ventas/hoy?tienda=${tienda.id}`, { cache: "no-store", headers: encabezadosTienda(tienda) })
       .then(async (respuesta) => {
         const datos = await respuesta.json();
@@ -60,7 +63,7 @@ export default function PantallaVentas() {
     return () => {
       vigente = false;
     };
-  }, [vuelta]);
+  }, [vuelta, tienda]);
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-4">
@@ -95,6 +98,12 @@ export default function PantallaVentas() {
               <p className="text-2xl font-black tabular-nums">{formatearCentavos(resumen.efectivo_centavos)}</p>
             </div>
           </section>
+
+          {!!resumen.devoluciones_centavos && (
+            <p className="rounded-2xl bg-red-50 px-4 py-3 text-lg font-bold text-red-800">
+              Devoluciones: −{formatearCentavos(resumen.devoluciones_centavos)} (salieron en efectivo)
+            </p>
+          )}
 
           <section className="rounded-2xl bg-amber-100 p-4 text-amber-950">
             <p className="text-lg font-semibold">Pilón regalado</p>
@@ -137,6 +146,8 @@ export default function PantallaVentas() {
               </table>
             </section>
           )}
+
+          <ListaVentas tienda={tienda} vuelta={vuelta} alDevolver={() => setVuelta((n) => n + 1)} />
         </>
       )}
 

@@ -31,6 +31,8 @@ export interface ResumenVentas {
   total_centavos: number;
   efectivo_centavos: number;
   codi_centavos: number;
+  // Devuelto en el periodo; sale en efectivo de la caja (Pey no tiene reembolsos).
+  devoluciones_centavos: number;
   // Solo productos por kg; las piezas van aparte (sumarlas no tendría sentido).
   gramos_cobrados: number;
   pilon_gramos: number;

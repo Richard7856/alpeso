@@ -23,7 +23,14 @@ interface Corte {
 
 interface Vista {
   desde: string;
-  resumen: { cuentas: number; efectivo_centavos: number; codi_centavos: number; total_centavos: number };
+  resumen: {
+    cuentas: number;
+    efectivo_centavos: number;
+    codi_centavos: number;
+    total_centavos: number;
+    // Salieron en efectivo de la caja (Pey no tiene reembolsos). Falta en respuestas viejas.
+    devoluciones_centavos?: number;
+  };
   cortes: Corte[];
 }
 
@@ -89,7 +96,11 @@ export default function CorteCaja() {
 
   const fondoCentavos = pesosACentavos(fondo);
   const contadoCentavos = contado.trim() ? pesosACentavos(contado) : null;
-  const esperado = vista && fondoCentavos !== null ? fondoCentavos + vista.resumen.efectivo_centavos : null;
+  // Las devoluciones salieron del cajón: se restan de lo que debería haber.
+  const esperado =
+    vista && fondoCentavos !== null
+      ? fondoCentavos + vista.resumen.efectivo_centavos - (vista.resumen.devoluciones_centavos ?? 0)
+      : null;
 
   // Propósito: cerrar la caja. Dos toques: un corte reinicia la cuenta de la caja.
   async function cortar() {
@@ -172,6 +183,12 @@ export default function CorteCaja() {
               </dd>
             </div>
           </dl>
+
+          {!!vista.resumen.devoluciones_centavos && (
+            <p className="rounded-2xl bg-red-50 px-4 py-3 font-bold text-red-800">
+              Devoluciones: −{formatearCentavos(vista.resumen.devoluciones_centavos)} en efectivo
+            </p>
+          )}
 
           <section className="flex flex-col gap-3 rounded-3xl border border-gray-200 p-4">
             <label className="flex items-center gap-2">

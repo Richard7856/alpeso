@@ -182,3 +182,21 @@ export function cambiarCuenta(cuentaId: string, cambio: (cuenta: CuentaLocal) =>
     cuentas: actual.cuentas.map((c) => (c.id === cuentaId ? cambio(c) : c)),
   }));
 }
+
+// Propósito: pasar a la caja un pedido en línea que se paga al recoger. Usa la
+// cuenta activa si está vacía (así no se acumulan "Cliente N" sin nada) o abre otra.
+export function abrirCuentaConRenglones(nombre: string, renglones: Omit<RenglonLocal, "id">[]): void {
+  actualizarCuentas((actual) => {
+    const nueva: CuentaLocal = {
+      id: crypto.randomUUID(),
+      nombre: nombre.slice(0, 30),
+      renglones: renglones.map((r) => ({ ...r, id: crypto.randomUUID() })),
+      cobroId: null,
+    };
+    const activa = actual.cuentas.find((c) => c.id === actual.activaId);
+    const resto = activa && activa.renglones.length === 0 && !activa.cobroId
+      ? actual.cuentas.filter((c) => c.id !== activa.id)
+      : actual.cuentas;
+    return { cuentas: [...resto, nueva], activaId: nueva.id };
+  });
+}

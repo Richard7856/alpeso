@@ -7,6 +7,7 @@
 // en un mercado ruidoso el reconocedor se equivoca, y corregir una palabra
 // es más rápido que volver a dictar todo.
 
+import { crearReconocedor, ERRORES_VOZ, type Reconocedor } from "@/lib/voz";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { importeCentavos } from "@/lib/cuenta";
 import { interpretarDictado } from "@/lib/dictado";
@@ -15,33 +16,8 @@ import { formatearCantidad, sufijoUnidad, type ProductoVenta } from "@/lib/produ
 
 type Producto = ProductoVenta;
 
-// Lo mínimo del reconocedor de voz del navegador. TypeScript no trae estos
-// tipos y Chrome lo publica con el prefijo "webkit".
-interface Reconocedor {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onresult: ((evento: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: ((evento: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start(): void;
-  stop(): void;
-  abort(): void;
-}
-
-// Propósito: obtener el reconocedor de voz si este navegador lo tiene.
-function crearReconocedor(): Reconocedor | null {
-  const w = window as unknown as Record<string, (new () => Reconocedor) | undefined>;
-  const Clase = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-  return Clase ? new Clase() : null;
-}
-
-const ERRORES: Record<string, string> = {
-  "not-allowed": "Falta el permiso del micrófono. Actívalo en el navegador o escribe la cuenta.",
-  "service-not-allowed": "Este navegador no deja usar el micrófono aquí. Escribe la cuenta.",
-  network: "Sin internet no se puede dictar. Escribe la cuenta.",
-  "audio-capture": "No se encontró un micrófono. Escribe la cuenta.",
-};
+// El reconocedor y sus mensajes de error se comparten con el chat de los agentes.
+const ERRORES = ERRORES_VOZ;
 
 interface Props {
   productos: Producto[];

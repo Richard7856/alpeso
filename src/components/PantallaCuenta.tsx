@@ -361,7 +361,14 @@ export default function PantallaCuenta() {
         <Link href="/mi-tienda" className="truncate text-sm font-black">
           {tienda.nombre} ›
         </Link>
-        <nav className="flex shrink-0 items-center gap-1 text-xs font-bold">
+        {/* Se desliza de lado si no cabe: en 360 px de ancho son cinco botones. */}
+        <nav className="flex min-w-0 items-center gap-1 overflow-x-auto whitespace-nowrap text-xs font-bold">
+          <Link href="/asistente" className="rounded-full bg-white px-2.5 py-0.5 text-gray-900">
+            ✨ Asistente
+          </Link>
+          <Link href="/pedidos" className="rounded-full bg-white/20 px-2.5 py-0.5">
+            Pedidos
+          </Link>
           <Link href="/catalogo" className="rounded-full bg-white/20 px-2.5 py-0.5">
             Catálogo
           </Link>
@@ -369,8 +376,8 @@ export default function PantallaCuenta() {
             Corte
           </Link>
           {tienda.id === TIENDA_DEMO && (
-            <Link href="/crear" className="rounded-full bg-white px-2.5 py-0.5 text-gray-900">
-              ✨ Crea tu tienda
+            <Link href="/crear" className="rounded-full bg-white/20 px-2.5 py-0.5">
+              Crea tu tienda
             </Link>
           )}
         </nav>
