@@ -33,7 +33,9 @@ export default function ChatAgente({ saludo, sugerencias, enviar, despues, clase
   const fin = useRef<HTMLDivElement>(null);
 
   // Propósito: mandar un mensaje y agregar la respuesta del agente.
-  async function mandar(contenido: string) {
+  // porVoz: quien habla espera oír la respuesta, así que se lee en voz alta
+  // aunque no haya activado "leer respuestas" (es una conversación, no un chat).
+  async function mandar(contenido: string, porVoz = false) {
     const limpio = contenido.trim();
     if (!limpio || pensando) return;
     const historial: Mensaje[] = [...mensajes, { rol: "persona", texto: limpio }];
@@ -44,7 +46,7 @@ export default function ChatAgente({ saludo, sugerencias, enviar, despues, clase
     try {
       const respuesta = await enviar(historial);
       setMensajes([...historial, { rol: "agente", texto: respuesta }]);
-      if (voz) hablar(respuesta);
+      if (voz || porVoz) hablar(respuesta);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No hubo respuesta. Intenta otra vez.");
     } finally {
@@ -52,7 +54,7 @@ export default function ChatAgente({ saludo, sugerencias, enviar, despues, clase
     }
   }
 
-  const { escuchando, parcial, aviso, escuchar, parar } = useEscucha((oido) => void mandar(oido));
+  const { escuchando, parcial, aviso, escuchar, parar } = useEscucha((oido) => void mandar(oido, true));
 
   // Siempre a la vista lo último que se dijo.
   useEffect(() => {

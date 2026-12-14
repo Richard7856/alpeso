@@ -540,7 +540,7 @@ function PantallaBascula({ activo }: { activo: boolean }) {
   );
 }
 
-/** Propósito: pantalla 15 (próximamente), CoDi push: el cobro llega como notificación al celular del cliente. */
+/** Propósito: pantalla 15, CoDi push: el cobro llega como notificación al celular del cliente. */
 function PantallaPush({ activo }: { activo: boolean }) {
   const etapa = useEtapa(activo, [600, 1900, 3200]);
   return (

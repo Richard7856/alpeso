@@ -47,7 +47,7 @@ const ESCENAS = [
   {
     etiqueta: "Tienda en línea",
     titulo: "Tus clientes piden hablando.",
-    texto: "Compartes un link. El cliente dice lo que quiere y un agente arma su pedido con tu catálogo y tus precios. Paga con CoDi o al recoger.",
+    texto: "Al crear tu tienda ya tienes un link. El cliente le habla a la página, sin WhatsApp ni app: un agente con IA arma su pedido con tu catálogo y tus precios y le contesta en voz alta. Paga con CoDi o al recoger.",
   },
   {
     etiqueta: "Pedidos",
@@ -80,9 +80,9 @@ const ESCENAS = [
     texto: "Báscula Bluetooth con Chrome en Android o computadora. El peso entra solo al renglón.",
   },
   {
-    etiqueta: "Próximamente · CoDi push",
+    etiqueta: "CoDi push",
     titulo: "El cobro, directo al celular del cliente.",
-    texto: "Sin escanear un QR: le llega la notificación de su banco con el monto y paga con un toque. Ideal para pedidos en línea.",
+    texto: "Sin escanear un QR: escribes su celular y le llega la notificación de su banco con el monto; paga con un toque. En el puesto y en los pedidos en línea.",
   },
   {
     etiqueta: "Próximamente · WhatsApp",
@@ -374,8 +374,8 @@ function Cierre() {
             <li>El dictado usa el reconocimiento de voz del navegador y siempre se confirma en pantalla.</li>
             <li>El asistente y el agente de la tienda usan IA (Claude). Los cambios al catálogo los confirma el vendedor y el total del pedido lo calcula el servidor, no la IA.</li>
             <li>Pey no tiene reembolsos: las devoluciones se entregan en efectivo y se restan del corte.</li>
-            <li>Pagar con QR desde el mismo celular del cliente es incómodo; por eso existe “pagar al recoger”. Mandar el cobro directo al celular (CoDi push) es el siguiente paso.</li>
-            <li>Lo marcado “Próximamente” (CoDi push, agente en WhatsApp, catálogo desde foto) todavía no está construido.</li>
+            <li>CoDi push solo llega si el celular del cliente está registrado en CoDi con su banco; si no, se cobra con QR.</li>
+            <li>Lo marcado “Próximamente” (agente en WhatsApp, catálogo desde foto) todavía no está construido.</li>
             <li>Las pantallas de esta página y la demo son ilustrativas; los precios y cifras son de ejemplo.</li>
           </ul>
           <p className="mt-6">AlPeso · Hackatón México 2026 · Cobro CoDi mediante la API de Pey.</p>
