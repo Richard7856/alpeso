@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import SeguimientoPedido from "@/components/tienda/SeguimientoPedido";
 
-export const metadata: Metadata = { title: "Tu pedido — AlPeso" };
+// noindex: el link de un pedido es privado del cliente aunque alguien lo publique.
+export const metadata: Metadata = { title: "Tu pedido — AlPeso", robots: { index: false, follow: false } };
 
 // Propósito: leer el id de la URL dentro de Suspense (la página no se puede prerenderizar).
 async function Contenido({ params }: { params: Promise<{ id: string }> }) {

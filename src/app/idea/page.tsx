@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: "AlPeso — Pesa. Cobra. Siente el pago.",
   description:
     "Cuenta rápida por peso para tianguis y recauderías: varios clientes a la vez, pilón bajo control y cobro con CoDi. El pago se avisa sin sonido.",
+  alternates: { canonical: "/idea" },
 };
 
 /** Propósito: entrada de la ruta /idea; el contenido interactivo vive en un componente de cliente. */
